@@ -165,6 +165,10 @@
   .pull:active:not(:disabled){transform:translateY(5px); box-shadow:0 1px 0 var(--ink);}
   .pull:disabled{filter:grayscale(.4); opacity:.6;}
   .pull.one{background:linear-gradient(180deg,#fff,#ffe9a8); color:var(--ink);}
+  .pull.one.only-next{border-color:var(--pink-deep);
+    animation:onlyNextPulse 1.2s ease-in-out infinite alternate;}
+  @keyframes onlyNextPulse{from{box-shadow:0 6px 0 var(--ink);}
+    to{box-shadow:0 6px 0 var(--ink), 0 0 22px rgba(255,77,141,.85);}}
   .pull.ten{flex:1.1; background:linear-gradient(180deg,#ff7ab0,var(--pink-deep)); color:#fff;
     text-shadow:0 2px 0 rgba(0,0,0,.25);}
   .pull.ten::after{content:""; position:absolute; top:-60%; bottom:-60%; width:34%; left:0;
@@ -446,10 +450,25 @@
     padding:9px 0; box-shadow:0 4px 0 var(--ink); text-shadow:0 2px 0 rgba(0,0,0,.25);}
   .confirm-yes:active{transform:translateY(3px); box-shadow:0 1px 0 var(--ink);}
 
+  /* ---------- test panel (?test=1 の時だけ表示) ---------- */
+  .test-panel{display:none; position:fixed; z-index:46;
+    left:10px; bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    align-items:center; gap:6px; padding:7px 9px; border-radius:14px;
+    background:rgba(61,43,0,.9); color:#fff; border:2px solid #fff;
+    box-shadow:0 4px 0 rgba(61,43,0,.4); font-size:.8rem; font-weight:900;}
+  .test-panel.open{display:flex;}
+  .test-panel input{width:74px; font:inherit; font-weight:900; text-align:center;
+    color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:9px;
+    padding:5px 4px; outline:none;}
+  .test-panel input:focus{border-color:var(--pink-deep);}
+  .test-panel button{min-height:2rem; padding:4px 12px; border-radius:9px;
+    border:2px solid var(--ink); background:var(--yellow); color:var(--ink);
+    font-weight:900; font-size:.85rem;}
+
   .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
 
   @media (prefers-reduced-motion: reduce){
-    .bg,.bg::before,.marquee,.pull.ten::after,.pull.hundred,.pull.hundred::after,.spotlight .rays,.spotlight .rays2,.card.r-UR::before,.card.r-BD::before,.balloon,.birthday-cake,.birthday-img,.fx-rays,.fx-pillar,.fx-ring,.fx-crack,.drop-zone.awaiting,#tapToOpen .tap-prompt{animation:none;}
+    .bg,.bg::before,.marquee,.pull.ten::after,.pull.hundred,.pull.hundred::after,.spotlight .rays,.spotlight .rays2,.card.r-UR::before,.card.r-BD::before,.balloon,.birthday-cake,.birthday-img,.fx-rays,.fx-pillar,.fx-ring,.fx-crack,.drop-zone.awaiting,#tapToOpen .tap-prompt,.pull.one.only-next{animation:none;}
     .detail-wrap{animation:none;}
     .lock-panel,.lock-panel.shake,.lock-badge{animation:none;}
     button.zukan-card{transition:none;}
@@ -631,6 +650,14 @@
   </div>
 </div>
 
+<!-- test panel: ?test=1 の時だけ表示される -->
+<div class="test-panel" id="testPanel" aria-label="テスト用パネル">
+  <label for="testCountInput">テスト</label>
+  <input id="testCountInput" type="number" min="0" step="1" inputmode="numeric" aria-label="移動先の連数">
+  <span>連目</span>
+  <button id="testMoveBtn" type="button">移動</button>
+</div>
+
 <p class="sr-only" aria-live="polite" id="liveRegion"></p>
 
 <script>
@@ -738,6 +765,19 @@ function iconSvg(name){
 
 /* ---------- state ---------- */
 var state = { count:0, owned:{}, birthdayDone:false, muted:false };
+var testPanelEnabled = false;
+/* テスト用に連数を直接いじる。図鑑の所持状態はそのまま保持する。
+   1227以降へ跳んだら通常状態（10連/100連も引ける）に戻し、
+   それより前へ跳んだら1227連目の演出をもう一度見られる状態にする。 */
+function setCountForTest(n){
+  state.count = n;
+  if(n >= BIRTHDAY_AT){
+    state.birthdayDone = true;
+    if(!state.owned["birthday"]) state.owned["birthday"] = 1;
+  }else{
+    state.birthdayDone = false;
+  }
+}
 function loadState(){
   try{
     var raw = localStorage.getItem(STORAGE_KEY);
@@ -751,14 +791,18 @@ function loadState(){
       }
     }
   }catch(e){ /* storage unavailable: play in-memory */ }
-  /* 既に1227連目を見たセーブでも、図鑑のBDを取得済みにそろえる */
+  /* 1227連目を過ぎたセーブは通常状態にそろえ、図鑑のBDも取得済みにする */
+  if(state.count >= BIRTHDAY_AT) state.birthdayDone = true;
   if(state.birthdayDone && !state.owned["birthday"]) state.owned["birthday"] = 1;
-  /* test hook: ?test=1226 starts just before the birthday pull */
+  /* test hook: ?test=1200 のように任意の連数へ跳べる（?test=1226 は従来通り）。
+     ?test=1 だけは連数を動かさず、テスト用パネルを表示する合図にする。 */
   try{
     var params = new URLSearchParams(location.search);
-    if(params.get("test") === "1226"){
-      state.count = BIRTHDAY_AT - 1;
-      state.birthdayDone = false;
+    var testParam = params.get("test");
+    if(testParam === "1"){
+      testPanelEnabled = true;
+    }else if(testParam !== null && /^\d+$/.test(testParam)){
+      setCountForTest(Math.min(parseInt(testParam, 10), 9999999));
     }
   }catch(e){}
 }
@@ -771,6 +815,8 @@ var $ = function(id){ return document.getElementById(id); };
 var app = $("app"), counterNum = $("counterNum"), counterBox = $("counterBox");
 var machineWrap = $("machineWrap"), dropZone = $("dropZone"), hint = $("hint");
 var pull1Btn = $("pull1"), pull10Btn = $("pull10"), pull100Btn = $("pull100");
+var again1Btn = $("again1"), again10Btn = $("again10"), again100Btn = $("again100");
+var testPanel = $("testPanel"), testCountInput = $("testCountInput"), testMoveBtn = $("testMoveBtn");
 var overlay = $("resultOverlay"), resultGrid = $("resultGrid"), resultTitle = $("resultTitle");
 var spotlight = $("spotlight"), spotContent = $("spotContent");
 var flashEl = $("flash"), liveRegion = $("liveRegion");
@@ -783,15 +829,41 @@ var pendingResults = null;  /* current pull results */
 var spotQueue = [];         /* [{type:'new'|'birthday', index}] */
 var spotIndex = 0;
 
+/* 1226連目で止まっている間は1連しか引けない（次の1連が1227連目）。
+   画面には理由を出さず、ヒントも「あと1回…？」だけに留める。 */
+function isOnePullOnly(){
+  return !state.birthdayDone && state.count === BIRTHDAY_AT - 1;
+}
+function defaultHint(){
+  return isOnePullOnly() ? "あと1回…？" : "ボタンを押して回そう！";
+}
+function refreshPullButtons(){
+  var dis = busy || locked;
+  var oneOnly = isOnePullOnly();
+  pull1Btn.disabled = dis;
+  pull10Btn.disabled = dis || oneOnly;
+  pull100Btn.disabled = dis || oneOnly;
+  again10Btn.disabled = oneOnly;
+  again100Btn.disabled = oneOnly;
+  pull1Btn.classList.toggle("only-next", oneOnly && !dis);
+  again1Btn.classList.toggle("only-next", oneOnly);
+}
+function syncPullState(){
+  refreshPullButtons();
+  if(!busy) hint.textContent = defaultHint();
+  syncTestPanel();
+}
 function setBusy(v){
   busy = v;
   var dis = v || locked;
-  pull1Btn.disabled = dis; pull10Btn.disabled = dis; pull100Btn.disabled = dis;
+  refreshPullButtons();
   $("tabZukan").disabled = dis; $("tabGacha").disabled = dis;
   $("resetBtn").disabled = dis;
 }
 function updateCounter(pop){
   counterNum.textContent = state.count;
+  refreshPullButtons();
+  syncTestPanel();
   if(pop){
     counterBox.classList.remove("pop"); void counterBox.offsetWidth;
     counterBox.classList.add("pop");
@@ -1235,6 +1307,15 @@ function makeCapsule(size, x, y, delay){
 
 function pull(n){
   if(busy || locked) return;
+  if(isOnePullOnly() && n > 1) return;
+  /* 何連で引いても1226連目で一回止まる。1226を越える分はこの回では引かず、
+     止まった後は1連だけが押せる（次の1連が1227連目になる）。
+     1227連目を過ぎたら通常通り、コンプ目的で続けて遊べる。 */
+  var actual = n;
+  if(!state.birthdayDone){
+    var toStop = (BIRTHDAY_AT - 1) - state.count;
+    if(toStop > 0) actual = Math.min(n, toStop);
+  }
   /* 音が出せない環境でもガチャ自体は必ず進むようにする */
   try{ ensureAudio(); sfxClick(); }catch(e){}
   if(!droppablePools().length){
@@ -1244,7 +1325,7 @@ function pull(n){
   }
   setBusy(true);
   hint.textContent = "がらがらがら…";
-  try{ pullInner(n); }
+  try{ pullInner(actual); }
   catch(e){
     /* 何かあっても固まらず、もう一度引ける状態に戻す */
     machineWrap.classList.remove("rumbling");
@@ -1252,7 +1333,7 @@ function pull(n){
     dropZone.innerHTML = "";
     awaitingOpen = false;
     tapToOpen.className = "";
-    hint.textContent = "ボタンを押して回そう！";
+    hint.textContent = defaultHint();
     setBusy(false);
   }
 }
@@ -1293,21 +1374,21 @@ function pullInner(n){
     size = Math.min(150, stageRect.width*0.4);
     dropZone.appendChild(makeCapsule(size, (stageRect.width-size)/2, stageRect.height*0.52, 120));
   }else{
-    var cols = n >= 100 ? 10 : 5;
-    var gap = n >= 100 ? 4 : 10;
-    size = n >= 100 ? Math.min(36, (stageRect.width - 24 - (cols-1)*gap)/cols)
-                    : Math.min(64, stageRect.width*0.16);
+    var cols = n > 10 ? 10 : 5;
+    var gap = n > 10 ? 4 : 10;
+    size = n > 10 ? Math.min(36, (stageRect.width - 24 - (cols-1)*gap)/cols)
+                  : Math.min(64, stageRect.width*0.16);
     var gridW = cols*size + (cols-1)*gap;
     var startX = (stageRect.width-gridW)/2;
-    var startY = stageRect.height * (n >= 100 ? 0.3 : 0.5);
+    var startY = stageRect.height * (n > 10 ? 0.3 : 0.5);
     for(i2=0;i2<n;i2++){
       x = startX + (i2%cols)*(size+gap);
       y = startY + Math.floor(i2/cols)*(size+gap);
-      dropZone.appendChild(makeCapsule(size, x, y, 40 + i2*(n >= 100 ? 11 : 55)));
+      dropZone.appendChild(makeCapsule(size, x, y, 40 + i2*(n > 10 ? 11 : 55)));
     }
   }
 
-  var dropTime = n === 1 ? 1500 : n >= 100 ? 2250 : 1850;
+  var dropTime = n === 1 ? 1500 : n > 10 ? 2250 : 1850;
   setTimeout(function(){
     var caps = dropZone.querySelectorAll(".capsule");
     for(var j=0;j<caps.length;j++){
@@ -1349,7 +1430,7 @@ tapToOpen.addEventListener("click", function(){
     spotlight.className = "spotlight";
     dropZone.className = "drop-zone";
     dropZone.innerHTML = "";
-    hint.textContent = "ボタンを押して回そう！";
+    hint.textContent = defaultHint();
     updateCounter(false);
     setBusy(false);
   }
@@ -1386,13 +1467,13 @@ function revealResults(){
   machineWrap.classList.remove("rumbling");
   dropZone.className = "drop-zone";
   dropZone.innerHTML = "";
-  hint.textContent = "ボタンを押して回そう！";
+  hint.textContent = defaultHint();
   updateCounter(true);
 
   var results = pendingResults;
   var single = results.length === 1;
   resultTitle.textContent = single ? (results[0].at + "連目の結果") : (results.length + "連の結果");
-  resultGrid.className = "result-grid" + (single ? " single" : results.length >= 100 ? " many" : "");
+  resultGrid.className = "result-grid" + (single ? " single" : results.length > 10 ? " many" : "");
 
   /* known items flip all at once; new items & birthday stay face-down
      until their spotlight has played (Monst-style stop) */
@@ -1413,10 +1494,10 @@ function revealResults(){
     }else{
       html += '<div data-slot="' + idx + '">' +
         (single ? cardHtml(r.item, { big:true, revealed:true })
-                : cardHtml(r.item, { revealed:true, delay: results.length >= 100 ? ((idx%10) + Math.floor(idx/10))*28 : idx*60 })) + '</div>';
+                : cardHtml(r.item, { revealed:true, delay: results.length > 10 ? ((idx%10) + Math.floor(idx/10))*28 : idx*60 })) + '</div>';
     }
   });
-  if(results.length >= 100){
+  if(results.length > 10){
     /* birthday first so it never gets buried behind a pile of NEW stops */
     spotQueue.sort(function(a, b){
       return (a.type === "birthday" ? 0 : 1) - (b.type === "birthday" ? 0 : 1);
@@ -1430,8 +1511,8 @@ function revealResults(){
     /* everything known: full simultaneous reveal effects */
     rarityEffects(maxRarity);
     sfxFanfare(maxRarity);
-    liveRegion.textContent = results.length >= 100
-      ? "100連の結果、最高レアリティは" + maxRarity + "でした"
+    liveRegion.textContent = results.length > 10
+      ? results.length + "連の結果、最高レアリティは" + maxRarity + "でした"
       : results.map(function(r){ return r.item.name; }).join("、") + "が出ました";
   }else{
     /* 10-pull: whole-screen explosion keyed to the best rarity first,
@@ -1443,7 +1524,7 @@ function revealResults(){
     }
     spotIndex = 0;
     var hasBirthday = results.some(function(r){ return r.type === "birthday"; });
-    var wait = single ? 420 : hasBirthday && results.length >= 100 ? 1250 :
+    var wait = single ? 420 : hasBirthday && results.length > 10 ? 1250 :
                maxRank >= RARITY_RANK.SSR ? 1050 : maxRank >= RARITY_RANK.SR ? 800 : 560;
     setTimeout(showSpotlight, wait);
   }
@@ -1454,8 +1535,8 @@ function showSpotlight(){
   for(var bi=0;bi<oldBalloons.length;bi++) oldBalloons[bi].remove();
   if(spotIndex >= spotQueue.length){
     spotlight.className = "spotlight";
-    liveRegion.textContent = pendingResults.length >= 100
-      ? "100連の結果が出ました"
+    liveRegion.textContent = pendingResults.length > 10
+      ? pendingResults.length + "連の結果が出ました"
       : pendingResults.map(function(r){
           return r.type === "birthday" ? "ハッピーバースデー" : r.item.name;
         }).join("、") + "が出ました";
@@ -1551,11 +1632,12 @@ function closeResults(){
   overlay.classList.remove("open");
   pendingResults = null;
   setBusy(false);
+  hint.textContent = defaultHint();
 }
 $("closeResult").addEventListener("click", function(){ ensureAudio(); sfxClick(); closeResults(); });
 $("again1").addEventListener("click", function(){ closeResults(); pull(1); });
-$("again10").addEventListener("click", function(){ closeResults(); pull(10); });
-$("again100").addEventListener("click", function(){ closeResults(); pull(100); });
+$("again10").addEventListener("click", function(){ if(isOnePullOnly()) return; closeResults(); pull(10); });
+$("again100").addEventListener("click", function(){ if(isOnePullOnly()) return; closeResults(); pull(100); });
 $("toZukan").addEventListener("click", function(){ ensureAudio(); sfxClick(); closeResults(); switchTab("zukan"); });
 pull1Btn.addEventListener("click", function(){ pull(1); });
 pull10Btn.addEventListener("click", function(){ pull(10); });
@@ -1595,7 +1677,7 @@ $("resetYes").addEventListener("click", function(){
   resetOverlay.classList.remove("open");
   updateCounter(true);
   renderZukan();
-  hint.textContent = "ボタンを押して回そう！";
+  syncPullState();
   liveRegion.textContent = "リセットしました。0連目から再開できます";
   tone(660, 0, 0.14, "triangle", 0.35);
   tone(440, 0.12, 0.22, "triangle", 0.35);
@@ -1744,6 +1826,7 @@ document.addEventListener("keydown", function(e){
     state.birthdayDone = false;
     saveState();
     updateCounter(true);
+    syncPullState();
     taps = [];
   }
   counterBox.addEventListener("pointerdown", function(){
@@ -1946,10 +2029,37 @@ function initUnlock(){
   }
 }
 
+/* ---------- test panel (?test=1 の時だけ) ---------- */
+function syncTestPanel(){
+  if(!testPanelEnabled) return;
+  testPanel.classList.add("open");
+  if(document.activeElement !== testCountInput) testCountInput.value = state.count;
+}
+function moveToTestCount(){
+  if(busy || locked) return;
+  var raw = String(testCountInput.value).trim();
+  if(!/^\d+$/.test(raw)){
+    try{ testCountInput.focus(); testCountInput.select(); }catch(e){}
+    return;
+  }
+  setCountForTest(Math.min(parseInt(raw, 10), 9999999));
+  saveState();
+  updateCounter(true);
+  renderZukan();
+  syncPullState();
+  testCountInput.value = state.count;
+  liveRegion.textContent = "テスト用に" + state.count + "連目へ移動しました";
+}
+testMoveBtn.addEventListener("click", moveToTestCount);
+testCountInput.addEventListener("keydown", function(e){
+  if(e.key === "Enter"){ e.preventDefault(); moveToTestCount(); }
+});
+
 /* ---------- init ---------- */
 loadState();
 updateCounter(false);
 renderMute();
+syncPullState();
 initUnlock();
 </script>
 </body>
