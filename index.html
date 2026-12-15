@@ -450,20 +450,23 @@
     padding:9px 0; box-shadow:0 4px 0 var(--ink); text-shadow:0 2px 0 rgba(0,0,0,.25);}
   .confirm-yes:active{transform:translateY(3px); box-shadow:0 1px 0 var(--ink);}
 
-  /* ---------- test panel (?test=1 の時だけ表示) ---------- */
+  /* ---------- test panel (通常は非表示。?test=1 かカウンター長押し/5連タップで表示) ---------- */
   .test-panel{display:none; position:fixed; z-index:46;
     left:10px; bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    max-width:calc(100vw - 20px); flex-wrap:wrap;
     align-items:center; gap:6px; padding:7px 9px; border-radius:14px;
     background:rgba(61,43,0,.9); color:#fff; border:2px solid #fff;
     box-shadow:0 4px 0 rgba(61,43,0,.4); font-size:.8rem; font-weight:900;}
   .test-panel.open{display:flex;}
-  .test-panel input{width:74px; font:inherit; font-weight:900; text-align:center;
+  .test-panel input{width:70px; font:inherit; font-weight:900; text-align:center;
     color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:9px;
     padding:5px 4px; outline:none;}
   .test-panel input:focus{border-color:var(--pink-deep);}
-  .test-panel button{min-height:2rem; padding:4px 12px; border-radius:9px;
+  .test-panel button{min-height:2rem; padding:4px 10px; border-radius:9px;
     border:2px solid var(--ink); background:var(--yellow); color:var(--ink);
     font-weight:900; font-size:.85rem;}
+  .test-panel button:active{transform:translateY(2px);}
+  .test-panel .test-close{background:#fff; padding:4px 9px; line-height:1;}
 
   .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
 
@@ -650,12 +653,14 @@
   </div>
 </div>
 
-<!-- test panel: ?test=1 の時だけ表示される -->
+<!-- test panel: 通常は非表示。?test=1 かカウンター長押し/5連タップで開閉する -->
 <div class="test-panel" id="testPanel" aria-label="テスト用パネル">
   <label for="testCountInput">テスト</label>
   <input id="testCountInput" type="number" min="0" step="1" inputmode="numeric" aria-label="移動先の連数">
   <span>連目</span>
   <button id="testMoveBtn" type="button">移動</button>
+  <button id="test1226Btn" type="button">1226へ</button>
+  <button class="test-close" id="testCloseBtn" type="button" aria-label="テストパネルを閉じる">×</button>
 </div>
 
 <p class="sr-only" aria-live="polite" id="liveRegion"></p>
@@ -765,7 +770,7 @@ function iconSvg(name){
 
 /* ---------- state ---------- */
 var state = { count:0, owned:{}, birthdayDone:false, muted:false };
-var testPanelEnabled = false;
+var testPanelOpen = false; /* ?test=1 か隠しジェスチャで開く。通常プレイでは閉じたまま */
 /* テスト用に連数を直接いじる。図鑑の所持状態はそのまま保持する。
    1227以降へ跳んだら通常状態（10連/100連も引ける）に戻し、
    それより前へ跳んだら1227連目の演出をもう一度見られる状態にする。 */
@@ -800,7 +805,7 @@ function loadState(){
     var params = new URLSearchParams(location.search);
     var testParam = params.get("test");
     if(testParam === "1"){
-      testPanelEnabled = true;
+      testPanelOpen = true;
     }else if(testParam !== null && /^\d+$/.test(testParam)){
       setCountForTest(Math.min(parseInt(testParam, 10), 9999999));
     }
@@ -817,6 +822,7 @@ var machineWrap = $("machineWrap"), dropZone = $("dropZone"), hint = $("hint");
 var pull1Btn = $("pull1"), pull10Btn = $("pull10"), pull100Btn = $("pull100");
 var again1Btn = $("again1"), again10Btn = $("again10"), again100Btn = $("again100");
 var testPanel = $("testPanel"), testCountInput = $("testCountInput"), testMoveBtn = $("testMoveBtn");
+var test1226Btn = $("test1226Btn"), testCloseBtn = $("testCloseBtn");
 var overlay = $("resultOverlay"), resultGrid = $("resultGrid"), resultTitle = $("resultTitle");
 var spotlight = $("spotlight"), spotContent = $("spotContent");
 var flashEl = $("flash"), liveRegion = $("liveRegion");
@@ -1814,25 +1820,21 @@ document.addEventListener("keydown", function(e){
   g.innerHTML = html;
 })();
 
-/* ---------- hidden test jump ----------
-   Long-press the counter (1.2s) or tap it 5 times quickly to jump to
-   pull 1226, so the next pull shows the 1227 birthday scene.
-   No visible UI; owned items / zukan are kept as-is. */
-(function hiddenJump(){
+/* ---------- hidden test panel toggle ----------
+   Long-press the counter (1.2s) or tap it 5 times quickly to open/close
+   the test panel. This is how the panel is reached where URL parameters
+   can't be appended (e.g. inside the Muse space); ?test=1 / ?test=NNN
+   keep working as before. No visible UI in normal play. */
+(function hiddenTestToggle(){
   var pressTimer = null, pressStart = 0, taps = [];
-  function jump(){
-    if(busy) return;
-    state.count = BIRTHDAY_AT - 1;
-    state.birthdayDone = false;
-    saveState();
-    updateCounter(true);
-    syncPullState();
+  function toggle(){
     taps = [];
+    toggleTestPanel();
   }
   counterBox.addEventListener("pointerdown", function(){
     pressStart = Date.now();
     clearTimeout(pressTimer);
-    pressTimer = setTimeout(function(){ pressTimer = null; jump(); }, 1200);
+    pressTimer = setTimeout(function(){ pressTimer = null; toggle(); }, 1200);
   });
   function endPress(countAsTap){
     if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
@@ -1841,7 +1843,7 @@ document.addEventListener("keydown", function(e){
     var now = Date.now();
     taps = taps.filter(function(t){ return now - t < 2500; });
     taps.push(now);
-    if(taps.length >= 5) jump();
+    if(taps.length >= 5) toggle();
   }
   counterBox.addEventListener("pointerup", function(){ endPress(true); });
   counterBox.addEventListener("pointerleave", function(){ endPress(false); });
@@ -2029,11 +2031,34 @@ function initUnlock(){
   }
 }
 
-/* ---------- test panel (?test=1 の時だけ) ---------- */
+/* ---------- test panel ----------
+   開き方は2通り: ?test=1（URLに付けられる場所用）と、カウンターの
+   長押し/5連タップ（スペース内などURLをいじれない場所用）。
+   閉じるのは × ボタンか、同じジェスチャの再実行。 */
 function syncTestPanel(){
-  if(!testPanelEnabled) return;
-  testPanel.classList.add("open");
-  if(document.activeElement !== testCountInput) testCountInput.value = state.count;
+  testPanel.classList.toggle("open", testPanelOpen);
+  if(testPanelOpen && document.activeElement !== testCountInput){
+    testCountInput.value = state.count;
+  }
+}
+function toggleTestPanel(){
+  testPanelOpen = !testPanelOpen;
+  syncTestPanel();
+  if(testPanelOpen) testCountInput.value = state.count;
+  counterBox.classList.remove("pop"); void counterBox.offsetWidth;
+  counterBox.classList.add("pop");
+  liveRegion.textContent = testPanelOpen
+    ? "テストパネルを開きました" : "テストパネルを閉じました";
+}
+function applyTestCount(n){
+  if(busy || locked) return;
+  setCountForTest(Math.min(n, 9999999));
+  saveState();
+  updateCounter(true);
+  renderZukan();
+  syncPullState();
+  testCountInput.value = state.count;
+  liveRegion.textContent = "テスト用に" + state.count + "連目へ移動しました";
 }
 function moveToTestCount(){
   if(busy || locked) return;
@@ -2042,15 +2067,13 @@ function moveToTestCount(){
     try{ testCountInput.focus(); testCountInput.select(); }catch(e){}
     return;
   }
-  setCountForTest(Math.min(parseInt(raw, 10), 9999999));
-  saveState();
-  updateCounter(true);
-  renderZukan();
-  syncPullState();
-  testCountInput.value = state.count;
-  liveRegion.textContent = "テスト用に" + state.count + "連目へ移動しました";
+  applyTestCount(parseInt(raw, 10));
 }
 testMoveBtn.addEventListener("click", moveToTestCount);
+test1226Btn.addEventListener("click", function(){ applyTestCount(BIRTHDAY_AT - 1); });
+testCloseBtn.addEventListener("click", function(){
+  if(testPanelOpen) toggleTestPanel();
+});
 testCountInput.addEventListener("keydown", function(e){
   if(e.key === "Enter"){ e.preventDefault(); moveToTestCount(); }
 });
