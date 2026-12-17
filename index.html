@@ -117,7 +117,7 @@
     animation:marqueeBob 3.6s ease-in-out infinite;}
   @keyframes marqueeBob{0%,100%{transform:translateX(-50%) rotate(-3deg) translateY(0)}50%{transform:translateX(-50%) rotate(-1deg) translateY(-4px)}}
 
-  .hint{margin:10px 0 0; font-weight:900; color:var(--ink); background:rgba(255,253,244,.85);
+  .hint{position:relative; z-index:5; margin:10px 0 0; font-weight:900; color:var(--ink); background:rgba(255,253,244,.92);
     padding:4px 18px; border-radius:999px; font-size:.95rem;}
 
   /* falling capsules */
@@ -137,10 +137,17 @@
     100%{transform:translateY(0) rotate(0) scale(1);}
   }
   .capsule.wobbling{animation:wobble .3s ease-in-out infinite alternate;}
-  .drop-zone.glow-R .capsule{box-shadow:0 0 16px 4px rgba(33,150,243,.8),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.55);}
-  .drop-zone.glow-SR .capsule{box-shadow:0 0 20px 6px rgba(155,48,255,.85),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.55);}
-  .drop-zone.glow-SSR .capsule{box-shadow:0 0 26px 9px rgba(255,170,0,.9),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.6);}
-  .drop-zone.glow-UR .capsule{box-shadow:0 0 30px 10px rgba(255,77,141,.9),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.6);}
+  .drop-zone.glow-R .capsule.tease{box-shadow:0 0 16px 4px rgba(33,150,243,.8),0 0 0 3px rgba(255,255,255,.9),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.55);}
+  .drop-zone.glow-SR .capsule.tease{box-shadow:0 0 20px 6px rgba(155,48,255,.85),0 0 0 3px rgba(255,255,255,.9),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.55);}
+  .drop-zone.glow-SSR .capsule.tease{box-shadow:0 0 26px 9px rgba(255,170,0,.9),0 0 0 3px rgba(255,255,255,.95),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.6);}
+  .drop-zone.glow-UR .capsule.tease{box-shadow:0 0 30px 10px rgba(255,77,141,.9),0 0 0 3px rgba(255,255,255,.95),inset -6px -8px 0 rgba(0,0,0,.15),inset 5px 6px 0 rgba(255,255,255,.6);}
+  /* 開封前は画面を落としてカプセルに集中させる（1/10/100連共通）。
+     注目カプセル以外は少し沈めて、昇格が100連でも見逃せないようにする。 */
+  #stageDim{position:fixed; inset:0; z-index:3; pointer-events:none; opacity:0;
+    transition:opacity .38s ease;
+    background:radial-gradient(circle at 50% 46%, rgba(61,43,0,.16) 0 32%, rgba(43,28,0,.64) 80%);}
+  #stageDim.on{opacity:1;}
+  .drop-zone .capsule:not(.tease){filter:brightness(.8) saturate(.82);}
   @keyframes wobble{from{transform:rotate(-4deg) scale(1.02)}to{transform:rotate(4deg) scale(1.05)}}
   /* heat hint while waiting for the tap: hotter rarity = stronger wobble,
      glow colour (above) stays on the whole time. Transform-only, no flicker. */
@@ -152,6 +159,90 @@
   .drop-zone.heat-UR .capsule.wobbling{animation-name:wobbleStronger; animation-duration:.13s;}
   @keyframes wobbleStrong{from{transform:rotate(-7deg) scale(1.04)}to{transform:rotate(7deg) scale(1.1)}}
   @keyframes wobbleStronger{from{transform:rotate(-10deg) scale(1.05)}to{transform:rotate(10deg) scale(1.13)}}
+
+  /* tease capsule: the one capsule coloured by the best rarity in the pull.
+     In a promotion (昇格) it starts a rank or two lower and upgrades. */
+  .capsule.tease{z-index:2;
+    box-shadow:0 0 0 3px rgba(255,255,255,.9), 0 6px 12px rgba(61,43,0,.35),
+      inset -6px -8px 0 rgba(0,0,0,.15), inset 5px 6px 0 rgba(255,255,255,.55);}
+  .capsule.tease.promote-pop{animation:promotePop .55s cubic-bezier(.2,1.9,.4,1);}
+  @keyframes promotePop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.32) rotate(-7deg)}
+    65%{transform:scale(1.14) rotate(5deg)}100%{transform:scale(1.08) rotate(0)}}
+
+  /* ---------- promotion banner (昇格演出) ---------- */
+  #promoteBanner{position:fixed; left:50%; top:34%; z-index:37; pointer-events:none;
+    transform:translate(-50%,-50%) rotate(-3deg); opacity:0; white-space:nowrap;
+    font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; letter-spacing:.04em;
+    font-size:clamp(2.55rem,12.5vw,4.2rem); line-height:1.1; color:#fff;
+    text-shadow:3px 0 0 var(--ink),-3px 0 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),
+      0 7px 0 rgba(61,43,0,.4), 0 14px 30px rgba(0,0,0,.35);
+    transition:opacity .3s ease;}
+  #promoteBanner.show{opacity:1;}
+  #promoteBanner.rar-SR,#promoteBanner.rar-SSR,#promoteBanner.rar-UR{
+    -webkit-text-stroke:2px rgba(61,43,0,.88);}
+  #promoteBanner.pop{animation:promoteBannerPop .55s cubic-bezier(.2,2.1,.4,1);}
+  @keyframes promoteBannerPop{0%{transform:translate(-50%,-50%) rotate(-9deg) scale(.3)}
+    60%{transform:translate(-50%,-50%) rotate(2deg) scale(1.18)}
+    100%{transform:translate(-50%,-50%) rotate(-3deg) scale(1)}}
+  #promoteBanner.rar-SR{background:linear-gradient(180deg,#fff 6%,#e1bee7 34%,#c77dff 62%,#7b1fa2);
+    -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 4px 0 rgba(74,20,140,.9)) drop-shadow(0 10px 22px rgba(0,0,0,.4)); text-shadow:none;}
+  #promoteBanner.rar-SSR{background:linear-gradient(180deg,#fff 6%,#ffe14d 38%,#ff8a00 72%,#e65100);
+    -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 4px 0 rgba(191,54,12,.9)) drop-shadow(0 10px 22px rgba(0,0,0,.4)); text-shadow:none;}
+  #promoteBanner.rar-UR{background:linear-gradient(92deg,#ff4d8d,#ff8a00 30%,#ffd21f 52%,#3ddc84 74%,#00c2e8);
+    -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 4px 0 rgba(91,16,73,.9)) drop-shadow(0 10px 22px rgba(0,0,0,.4)); text-shadow:none;}
+
+  /* ---------- kakuhen (確変) ---------- */
+  #kakuhenFrame{position:fixed; inset:0; z-index:24; pointer-events:none; opacity:0;
+    transition:opacity .45s ease;
+    box-shadow:inset 0 0 0 5px rgba(255,215,0,.95), inset 0 0 34px 8px rgba(255,60,0,.5);}
+  body.kakuhen #kakuhenFrame{opacity:1; animation:kakuhenFramePulse 1.6s ease-in-out infinite alternate;}
+  @keyframes kakuhenFramePulse{
+    from{box-shadow:inset 0 0 0 5px rgba(255,215,0,.9), inset 0 0 30px 7px rgba(255,60,0,.45);}
+    to{box-shadow:inset 0 0 0 7px rgba(255,170,0,1), inset 0 0 52px 16px rgba(255,40,0,.68);}}
+  body.kakuhen .bg{background:repeating-conic-gradient(from 0deg at 50% 50%, #ff7043 0deg 9deg, #e64a19 9deg 18deg);
+    animation:kakuhenBgPulse 1.8s ease-in-out infinite alternate;}
+  @keyframes kakuhenBgPulse{from{filter:brightness(1)}to{filter:brightness(1.16)}}
+  body.kakuhen .counter{box-shadow:0 4px 0 rgba(61,43,0,.35), 0 0 22px rgba(255,60,0,.85);}
+  body.kakuhen .pull.ten,body.kakuhen .pull.hundred{
+    animation:kakuhenBtnGlow 1.1s ease-in-out infinite alternate;}
+  @keyframes kakuhenBtnGlow{from{box-shadow:0 6px 0 var(--ink), 0 0 8px rgba(255,120,0,.55);}
+    to{box-shadow:0 6px 0 var(--ink), 0 0 26px rgba(255,60,0,.95);}}
+  .kakuhen-banner{display:none; align-items:center; justify-content:center; gap:9px;
+    margin-top:12px; padding:8px 18px; border-radius:999px; border:3px solid #fff;
+    background:linear-gradient(92deg,#d32f2f,#ff5722 45%,#ff9800 78%,#ffc107);
+    color:#fff; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800;
+    font-size:1.28rem; letter-spacing:.05em; white-space:nowrap;
+    text-shadow:2px 0 0 rgba(61,43,0,.6),-2px 0 0 rgba(61,43,0,.6),0 2px 0 rgba(61,43,0,.6),0 -2px 0 rgba(61,43,0,.6);
+    box-shadow:0 5px 0 rgba(61,43,0,.45), 0 0 22px rgba(255,80,0,.75);
+    animation:kakuhenBannerPulse 1s ease-in-out infinite alternate;}
+  .kakuhen-banner.open{display:flex;}
+  @keyframes kakuhenBannerPulse{from{transform:scale(1) rotate(-.6deg)}
+    to{transform:scale(1.035) rotate(.6deg); box-shadow:0 5px 0 rgba(61,43,0,.45), 0 0 34px rgba(255,60,0,.95);}}
+  .kakuhen-banner svg{width:26px; height:26px; flex:none; filter:drop-shadow(0 2px 0 rgba(61,43,0,.5));}
+  .kakuhen-banner .kakuhen-sub{font-size:.82rem; font-weight:900; letter-spacing:.02em;
+    background:rgba(61,43,0,.38); border-radius:999px; padding:2px 12px;}
+  @media (max-width:420px){
+    .kakuhen-banner{font-size:1.08rem; padding:7px 12px; gap:6px;}
+    .kakuhen-banner .kakuhen-sub{font-size:.72rem; padding:2px 9px;}
+  }
+  /* kakuhen entry / continuation spotlight */
+  .spotlight.spot-kakuhen{background:rgba(96,16,0,.8);}
+  .spotlight.spot-kakuhen .rays{
+    background:repeating-conic-gradient(from 0deg, rgba(255,87,34,.45) 0deg 5deg, rgba(255,193,7,.45) 5deg 10deg, transparent 10deg 16deg);
+    animation:spin 15s linear infinite;}
+  .kakuhen-title{position:relative; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800;
+    font-size:clamp(3.2rem,17vw,5rem); line-height:1.12; letter-spacing:.05em;
+    background:linear-gradient(180deg,#fff 4%,#ffe082 30%,#ffb300 55%,#ff5722 82%,#d32f2f);
+    -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+    -webkit-text-stroke:2px rgba(61,43,0,.65);
+    filter:drop-shadow(0 5px 0 #b71c1c) drop-shadow(0 12px 26px rgba(0,0,0,.55));
+    animation:newTitleIn .5s cubic-bezier(.2,2.2,.4,1), newTitleWobble 1s ease-in-out .5s infinite alternate;}
+  .kakuhen-note{position:relative; color:#fff; font-weight:900; font-size:1.18rem; line-height:1.6;
+    background:rgba(0,0,0,.36); border:2px solid rgba(255,215,0,.85); border-radius:18px;
+    padding:10px 24px; max-width:440px; text-shadow:0 2px 0 rgba(0,0,0,.4);}
 
   /* ---------- tap-to-open wait ---------- */
   #tapToOpen{position:fixed; inset:0; z-index:28; display:none; align-items:flex-end; justify-content:center;
@@ -182,7 +273,7 @@
   .pull:active:not(:disabled){transform:translateY(5px); box-shadow:0 1px 0 var(--ink);}
   .pull:disabled{filter:grayscale(.4); opacity:.6;}
   .pull.one{background:linear-gradient(180deg,#fff,#ffe9a8); color:var(--ink);}
-  .pull.one.only-next{border-color:var(--pink-deep);
+  .pull.only-next{border-color:var(--pink-deep);
     animation:onlyNextPulse 1.2s ease-in-out infinite alternate;}
   @keyframes onlyNextPulse{from{box-shadow:0 6px 0 var(--ink);}
     to{box-shadow:0 6px 0 var(--ink), 0 0 22px rgba(255,77,141,.85);}}
@@ -480,9 +571,9 @@
   .confirm-yes:active{transform:translateY(3px); box-shadow:0 1px 0 var(--ink);}
 
   /* ---------- test panel (通常は非表示。?test=1 かカウンター長押し/5連タップで表示) ---------- */
-  .test-panel{display:none; position:fixed; z-index:46;
-    left:10px; bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
-    max-width:calc(100vw - 20px); flex-wrap:wrap;
+  /* レイアウト内に置く（固定だと引くボタンに被って押せなくなるため） */
+  .test-panel{display:none; margin-top:14px;
+    flex-wrap:wrap;
     align-items:center; gap:6px; padding:7px 9px; border-radius:14px;
     background:rgba(61,43,0,.9); color:#fff; border:2px solid #fff;
     box-shadow:0 4px 0 rgba(61,43,0,.4); font-size:.8rem; font-weight:900;}
@@ -495,6 +586,7 @@
     border:2px solid var(--ink); background:var(--yellow); color:var(--ink);
     font-weight:900; font-size:.85rem;}
   .test-panel button:active{transform:translateY(2px);}
+  .test-panel button.armed{background:var(--pink-deep); color:#fff;}
   .test-panel .test-close{background:#fff; padding:4px 9px; line-height:1;}
 
   /* ---------- pop lettering (ドパガキ文字) ----------
@@ -578,7 +670,11 @@
   .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);}
 
   @media (prefers-reduced-motion: reduce){
-    .bg,.bg::before,.marquee,.pull.ten::after,.pull.hundred,.pull.hundred::after,.spotlight .rays,.spotlight .rays2,.card.r-UR::before,.card.r-BD::before,.balloon,.birthday-cake,.birthday-img,.fx-rays,.fx-pillar,.fx-ring,.fx-crack,.drop-zone.awaiting,#tapToOpen .tap-prompt,.pull.one.only-next{animation:none;}
+    .bg,.bg::before,.marquee,.pull.ten::after,.pull.hundred,.pull.hundred::after,.spotlight .rays,.spotlight .rays2,.card.r-UR::before,.card.r-BD::before,.balloon,.birthday-cake,.birthday-img,.fx-rays,.fx-pillar,.fx-ring,.fx-crack,.drop-zone.awaiting,#tapToOpen .tap-prompt,.pull.only-next{animation:none;}
+    #stageDim{transition:none;}
+    body.kakuhen .bg,body.kakuhen #kakuhenFrame,.kakuhen-banner,
+    body.kakuhen .pull.ten,body.kakuhen .pull.hundred,#promoteBanner.pop,
+    .capsule.tease.promote-pop,.kakuhen-title{animation:none;}
     .detail-wrap{animation:none;}
     .lock-panel,.lock-panel.shake,.lock-badge{animation:none;}
     button.zukan-card{transition:none;}
@@ -589,6 +685,8 @@
 </head>
 <body>
 <div class="bg" aria-hidden="true"></div>
+<div id="kakuhenFrame" aria-hidden="true"></div>
+<div id="promoteBanner" aria-hidden="true"></div>
 <div class="flash" id="flash" aria-hidden="true"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div id="fxLayer" aria-hidden="true"></div>
@@ -617,9 +715,17 @@
     <button class="tab" id="tabZukan" type="button">図鑑</button>
   </nav>
 
+  <!-- 確変中だけ出る帯（残り連数はJSが入れる） -->
+  <div class="kakuhen-banner" id="kakuhenBanner" aria-hidden="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4.5-4.5 6.5-4.5 11a4.5 4.5 0 0 0 9 0c0-2-1-3.6-2-5-.3 1.2-1 2-2 2.6C13.3 7.4 13 4.4 12 2z" fill="#ffe082"/><path d="M12 22a6.8 6.8 0 0 1-6.8-6.8c0-3 1.7-5 3.2-7C9.7 6.4 11 4.3 11.4 2c3.4 2.2 7.4 6.6 7.4 13.2A6.8 6.8 0 0 1 12 22z" fill="#ff5722" opacity=".55"/></svg>
+    <span id="kakuhenText">確変中！あと10連</span>
+    <span class="kakuhen-sub" id="kakuhenSub">10連だけ引けるよ</span>
+  </div>
+
   <!-- ===== gacha view ===== -->
   <main id="gachaView">
     <section class="stage" id="stage">
+      <div id="stageDim" aria-hidden="true"></div>
       <div class="machine-wrap" id="machineWrap">
         <div class="marquee">りく専用ガチャ</div>
         <svg class="machine" viewBox="0 0 320 350" role="img" aria-label="黄色いガチャマシン">
@@ -694,6 +800,21 @@
     <div id="zukanBody"></div>
   </main>
 
+  <!-- test panel: 通常は非表示。?test=1 かカウンター長押し/5連タップで開閉する -->
+  <div class="test-panel" id="testPanel" aria-label="テスト用パネル">
+    <label for="testCountInput">テスト</label>
+    <input id="testCountInput" type="number" min="0" step="1" inputmode="numeric" aria-label="移動先の連数">
+    <span>連目</span>
+    <button id="testMoveBtn" type="button">移動</button>
+    <button id="test1226Btn" type="button">1226へ</button>
+    <button id="testKakuhenBtn" type="button">確変</button>
+    <button id="testSsrBtn" type="button">次SSR</button>
+    <button id="testPromoteBtn" type="button">次昇格</button>
+    <button id="testFillZukanBtn" type="button">図鑑を埋める</button>
+    <button id="testClearZukanBtn" type="button">図鑑を空にする</button>
+    <button class="test-close" id="testCloseBtn" type="button" aria-label="テストパネルを閉じる">×</button>
+  </div>
+
   <div class="reset-row">
     <button class="reset-btn" id="resetBtn" type="button">リセット</button>
   </div>
@@ -766,15 +887,6 @@
   </div>
 </div>
 
-<!-- test panel: 通常は非表示。?test=1 かカウンター長押し/5連タップで開閉する -->
-<div class="test-panel" id="testPanel" aria-label="テスト用パネル">
-  <label for="testCountInput">テスト</label>
-  <input id="testCountInput" type="number" min="0" step="1" inputmode="numeric" aria-label="移動先の連数">
-  <span>連目</span>
-  <button id="testMoveBtn" type="button">移動</button>
-  <button id="test1226Btn" type="button">1226へ</button>
-  <button class="test-close" id="testCloseBtn" type="button" aria-label="テストパネルを閉じる">×</button>
-</div>
 
 <p class="sr-only" aria-live="polite" id="liveRegion"></p>
 
@@ -849,8 +961,18 @@ function birthdayItem(){
 var RATES = [ /* [rarity, 確率%] */
   ["N", 70], ["R", 20], ["SR", 7], ["SSR", 2.5], ["UR", 0.5]
 ];
+/* 確変中（SSR/URが出たら次の10連）の確率。SR/SSR/URを上げた分は
+   N/Rから元の比率のまま引く（N70:R20 -> N59.5:R17）。合計100。 */
+var KAKUHEN_RATES = [
+  ["N", 59.5], ["R", 17], ["SR", 14], ["SSR", 7.5], ["UR", 2]
+];
+var KAKUHEN_PULLS = 10; /* 確変が続く連数（1連ごとに1消費、SSR/URで10に回復） */
+/* 昇格演出: 最高レアがSR以上の時、この確率でカプセルが下の色から
+   段階的に本当の色へ上がっていく（結果自体は変わらない見せ方だけ）。 */
+var PROMOTE_CHANCE = { SR:0.4, SSR:0.5, UR:0.6 };
 var RARITY_ORDER = ["BD", "UR", "SSR", "SR", "R", "N"];
 var RARITY_RANK = { N:0, R:1, SR:2, SSR:3, UR:4, BD:5 };
+var RARITY_BY_RANK = ["N", "R", "SR", "SSR", "UR", "BD"];
 var BIRTHDAY_AT = 1227;
 var STORAGE_KEY = "riku-birthday-gacha-v1";
 /* 音量は連数・図鑑とは別キーに保存する（リセットしても音の設定は残る）。
@@ -886,7 +1008,7 @@ function iconSvg(name){
 }
 
 /* ---------- state ---------- */
-var state = { count:0, owned:{}, birthdayDone:false, muted:false };
+var state = { count:0, owned:{}, birthdayDone:false, muted:false, kakuhen:0 };
 var volume = DEFAULT_VOLUME; /* 0-100。ミュート中も値は保持し、解除でこの音量に戻る */
 var testPanelOpen = false; /* ?test=1 か隠しジェスチャで開く。通常プレイでは閉じたまま */
 /* テスト用に連数を直接いじる。図鑑の所持状態はそのまま保持する。
@@ -911,6 +1033,7 @@ function loadState(){
         state.owned = parsed.owned || {};
         state.birthdayDone = !!parsed.birthdayDone;
         state.muted = !!parsed.muted;
+        state.kakuhen = Math.min(KAKUHEN_PULLS, Math.max(0, parsed.kakuhen|0));
       }
     }
   }catch(e){ /* storage unavailable: play in-memory */ }
@@ -921,9 +1044,11 @@ function loadState(){
       if(isFinite(parsedVolume)) volume = Math.min(100, Math.max(0, parsedVolume));
     }
   }catch(e){}
-  /* 1227連目を過ぎたセーブは通常状態にそろえ、図鑑のBDも取得済みにする */
+  /* 1227連目を過ぎたセーブは通常状態にそろえる。
+     BDの所持はここでは補わない（テストパネルで図鑑を空にした時に
+     再読み込みで勝手に戻らないようにするため。通常プレイでは
+     1227連目を引いた時点で所持済みになる） */
   if(state.count >= BIRTHDAY_AT) state.birthdayDone = true;
-  if(state.birthdayDone && !state.owned["birthday"]) state.owned["birthday"] = 1;
   /* test hook: ?test=1200 のように任意の連数へ跳べる（?test=1226 は従来通り）。
      ?test=1 だけは連数を動かさず、テスト用パネルを表示する合図にする。 */
   try{
@@ -955,32 +1080,65 @@ var overlay = $("resultOverlay"), resultGrid = $("resultGrid"), resultTitle = $(
 var spotlight = $("spotlight"), spotContent = $("spotContent");
 var flashEl = $("flash"), liveRegion = $("liveRegion");
 var tapToOpen = $("tapToOpen"), tapPrompt = $("tapPrompt");
+var kakuhenBanner = $("kakuhenBanner"), kakuhenText = $("kakuhenText");
+var kakuhenSub = $("kakuhenSub");
+var promoteBanner = $("promoteBanner");
+var stageDim = $("stageDim");
 
 var busy = false;           /* animation / overlay in progress */
 var locked = false;         /* enc: materials not decrypted yet */
 var awaitingOpen = false;   /* capsules landed, waiting for the tap to open */
 var pendingResults = null;  /* current pull results */
-var spotQueue = [];         /* [{type:'new'|'birthday', index}] */
+var pendingKakuhen = null;  /* {triggered, wasActive} for the current pull */
+var spotQueue = [];         /* [{type:'new'|'birthday'|'kakuhen', index}] */
 var spotIndex = 0;
+/* テストパネル用: 次の1個をSSR確定 / 次の昇格演出を確定にする */
+var forceRarity = null, forcePromote = false;
+
+/* 確変の見た目（熱い背景・枠・帯）を state.kakuhen に合わせる。
+   引いている最中は呼ばない: 突入や残りの変化を開封前に見せると
+   SSR以上が入っていることがバレてしまうため、開封の瞬間に合わせる。 */
+function renderKakuhen(){
+  var on = state.kakuhen > 0;
+  document.body.classList.toggle("kakuhen", on);
+  kakuhenBanner.classList.toggle("open", on);
+  kakuhenBanner.setAttribute("aria-hidden", on ? "false" : "true");
+  if(on){
+    kakuhenText.textContent = "確変中！あと" + state.kakuhen + "連";
+    /* 1226連目だけは確変より優先して1連しか引けない */
+    kakuhenSub.textContent = isOnePullOnly() ? "次の1連のあとに続くよ" : "10連だけ引けるよ";
+  }
+}
 
 /* 1226連目で止まっている間は1連しか引けない（次の1連が1227連目）。
    画面には理由を出さず、ヒントも「あと1回…？」だけに留める。 */
 function isOnePullOnly(){
   return !state.birthdayDone && state.count === BIRTHDAY_AT - 1;
 }
+/* 確変中は10連だけ引ける（1回の10連で確変をまるごと使う）。
+   ただし1226連目だけは上のルールが勝って1連だけになる。 */
+function isKakuhenLocked(){
+  return state.kakuhen > 0 && !isOnePullOnly();
+}
 function defaultHint(){
-  return isOnePullOnly() ? "あと1回…？" : "ボタンを押して回そう！";
+  if(isOnePullOnly()) return "あと1回…？";
+  if(state.kakuhen > 0) return "確変中！10連で引こう！";
+  return "ボタンを押して回そう！";
 }
 function refreshPullButtons(){
   var dis = busy || locked;
   var oneOnly = isOnePullOnly();
-  pull1Btn.disabled = dis;
+  var kLock = isKakuhenLocked();
+  pull1Btn.disabled = dis || kLock;
   pull10Btn.disabled = dis || oneOnly;
-  pull100Btn.disabled = dis || oneOnly;
+  pull100Btn.disabled = dis || oneOnly || kLock;
+  again1Btn.disabled = kLock;
   again10Btn.disabled = oneOnly;
-  again100Btn.disabled = oneOnly;
+  again100Btn.disabled = oneOnly || kLock;
   pull1Btn.classList.toggle("only-next", oneOnly && !dis);
   again1Btn.classList.toggle("only-next", oneOnly);
+  pull10Btn.classList.toggle("only-next", kLock && !dis);
+  again10Btn.classList.toggle("only-next", kLock);
 }
 function syncPullState(){
   refreshPullButtons();
@@ -1129,6 +1287,38 @@ function sfxNew(){ /* sparkle sting layered over the fanfare */
   for(var i=0;i<10;i++) tone(1568 + i*240, i*0.05, 0.26, "sine", 0.32);
   toneSweep(900, 3600, 0, 0.42, "triangle", 0.12);
 }
+function sfxPromote(rank, isFinal){ /* 昇格: 一段上がるごとに音程も上がる */
+  drum(0);
+  toneSweep(420 + rank*180, 1500 + rank*520, 0, 0.42, "sawtooth", 0.09);
+  var base = [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6][Math.min(rank, 4)];
+  tone(base, 0.04, 0.34, "triangle", 0.5);
+  tone(base*1.5, 0.14, 0.36, "triangle", 0.46);
+  tone(base*2, 0.24, 0.44, "sine", 0.4);
+  for(var i=0;i<6;i++) tone(1700 + rank*320 + i*260, 0.18 + i*0.05, 0.24, "sine", 0.22);
+  if(isFinal){
+    boom(0.3, 0.65); drum(0.52);
+    tone(NOTE.C6, 0.34, 0.7, "triangle", 0.5);
+    tone(NOTE.E6, 0.34, 0.7, "triangle", 0.42);
+    tone(NOTE.G6, 0.46, 0.8, "triangle", 0.42);
+    noiseBurst(0.3, 0.55, 0.2, 6400);
+  }
+}
+function sfxKakuhen(){ /* 確変突入: 三連の合図から一気に駆け上がる */
+  boom(0, 0.9); drum(0.34); drum(0.5); drum(0.66);
+  var seq = [NOTE.G4, NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6, NOTE.G6, NOTE.C7];
+  for(var i=0;i<seq.length;i++){
+    tone(seq[i], i*0.1, 0.55, "square", 0.2);
+    tone(seq[i]*2, i*0.1, 0.45, "triangle", 0.3);
+    tone(seq[i]/2, i*0.1, 0.42, "triangle", 0.3);
+  }
+  tone(NOTE.C6, 0.86, 1.25, "triangle", 0.56);
+  tone(NOTE.E6, 0.86, 1.25, "triangle", 0.47);
+  tone(NOTE.G6, 0.86, 1.25, "triangle", 0.47);
+  tone(NOTE.C7, 1.0, 1.25, "sine", 0.42);
+  for(var j=0;j<20;j++) tone(1700 + Math.random()*3000, 0.8 + j*0.06, 0.26, "sine", 0.22);
+  noiseBurst(0.78, 0.9, 0.24, 6800);
+  boom(1.35, 0.7);
+}
 function sfxBirthday(){
   /* Happy Birthday melody */
   var G4=392, A4=440, B4=493.88, C5=523.25, D5=587.33, E5=659.25, F5=698.46, G5=783.99;
@@ -1269,9 +1459,11 @@ function confettiLoop(now){
 
 /* ---------- effects per rarity ---------- */
 var lastFlashAt = 0;
-function flash(kind){
+function flash(kind, force){
   var now = Date.now();
-  if(now - lastFlashAt < 1100) return; /* at most one glow per ~1.1s */
+  /* at most one glow per ~1.1s; promotion steps pass force (they are
+     spaced ~0.72s apart and each step is a single soft glow, no strobe) */
+  if(!force && now - lastFlashAt < 1100) return;
   lastFlashAt = now;
   flashEl.className = "flash";
   void flashEl.offsetWidth;
@@ -1400,17 +1592,24 @@ function rollRarity(){
    （空のレアリティを引いて排出先が無いと、カプセルが出る前に
    処理が落ちてボタンも固まってしまうため）
    全部そろっている時は今まで通りの確率になる。 */
-function droppablePools(){
+function droppablePools(boosted){
+  var table = boosted ? KAKUHEN_RATES : RATES;
   var pools = [];
-  for(var i=0;i<RATES.length;i++){
-    var rarity = RATES[i][0];
+  for(var i=0;i<table.length;i++){
+    var rarity = table[i][0];
     var pool = ITEMS.filter(function(it){ return it.rarity === rarity; });
-    if(pool.length) pools.push({ rarity:rarity, rate:RATES[i][1], pool:pool });
+    if(pool.length) pools.push({ rarity:rarity, rate:table[i][1], pool:pool });
   }
   return pools;
 }
-function rollItem(){
-  var pools = droppablePools();
+function rollItem(boosted){
+  if(forceRarity){
+    var forced = ITEMS.filter(function(it){ return it.rarity === forceRarity; });
+    forceRarity = null;
+    renderTestArmed();
+    if(forced.length) return forced[(Math.random()*forced.length)|0];
+  }
+  var pools = droppablePools(boosted);
   if(!pools.length) return null;
   var total = 0, i;
   for(i=0;i<pools.length;i++) total += pools[i].rate;
@@ -1442,10 +1641,34 @@ function makeCapsule(size, x, y, delay){
   el.style.animationDelay = delay + "ms";
   return el;
 }
+/* カプセルの色 = レアリティの色（昇格演出ではこの色が段階的に上がる） */
+var RARITY_CAPSULE = {
+  N:["#90a4ae","#eceff1"], R:["#2196f3","#bbdefb"], SR:["#9b30ff","#e1bee7"],
+  SSR:["#f5a800","#fff3b0"], UR:["#ff4d8d","#ffd21f"]
+};
+function paintCapsule(el, rarity){
+  var c = RARITY_CAPSULE[rarity] || RARITY_CAPSULE.N;
+  el.style.background = "linear-gradient(180deg," + c[0] + " 0 50%," + c[1] + " 50% 100%)";
+}
+function flashKindFor(rarity){
+  return rarity === "UR" ? "rainbow" : rarity === "SSR" ? "gold" :
+         rarity === "SR" ? "purple" : rarity === "R" ? "blue" : "";
+}
+function showPromoteBanner(text, rarity){
+  promoteBanner.textContent = text;
+  promoteBanner.className = "show rar-" + rarity;
+  void promoteBanner.offsetWidth;
+  promoteBanner.classList.add("pop");
+}
+function hidePromoteBanner(){
+  promoteBanner.className = "";
+  promoteBanner.textContent = "";
+}
 
 function pull(n){
   if(busy || locked) return;
   if(isOnePullOnly() && n > 1) return;
+  if(isKakuhenLocked() && n !== 10) return;
   /* 何連で引いても1226連目で一回止まる。1226を越える分はこの回では引かず、
      止まった後は1連だけが押せる（次の1連が1227連目になる）。
      1227連目を過ぎたら通常通り、コンプ目的で続けて遊べる。 */
@@ -1471,15 +1694,28 @@ function pull(n){
     dropZone.innerHTML = "";
     awaitingOpen = false;
     tapToOpen.className = "";
+    hidePromoteBanner();
+    stageDim.classList.remove("on");
     hint.textContent = defaultHint();
     setBusy(false);
   }
 }
 function pullInner(n){
 
-  /* decide results now; persist immediately so a reload can't lose them */
+  /* decide results now; persist immediately so a reload can't lose them.
+     確変の数え方（連チャンでズレないよう、回ごとにまとめて判定する）:
+     - この回の最初 min(残り, 連数) 個だけ確率アップで引く
+       （確変中の10連なら10個全部。1226で止まる回は止まる分だけ）
+     - この回にSSR/URが1つでも出たら、残りは10に戻る（突入/連チャン。
+       足し算はしないので二重に増えない）
+     - 出なければ、確率アップで引いた分だけ残りが減る（0未満にはならない）
+     - 1227連目（バースデー）は確率アップ対象外で、残りも減らない */
   var seen = {};
   var results = [];
+  var kakuhenWasActive = state.kakuhen > 0;
+  var kakuhenTriggered = false;
+  var boostedLeft = Math.min(state.kakuhen, n);
+  var boostedUsed = 0;
   for(var i=0;i<n;i++){
     state.count++;
     if(state.count === BIRTHDAY_AT && !state.birthdayDone){
@@ -1487,30 +1723,65 @@ function pullInner(n){
       state.owned["birthday"] = 1;
       results.push({ type:"birthday", at:state.count });
     }else{
-      var item = rollItem();
+      var boosted = boostedUsed < boostedLeft;
+      if(boosted) boostedUsed++;
+      var item = rollItem(boosted);
+      if(item.rarity === "SSR" || item.rarity === "UR") kakuhenTriggered = true;
       var isNew = !state.owned[item.id] && !seen[item.id];
       seen[item.id] = true;
       state.owned[item.id] = (state.owned[item.id]||0) + 1;
       results.push({ type:"item", item:item, isNew:isNew, at:state.count });
     }
   }
+  state.kakuhen = kakuhenTriggered
+    ? KAKUHEN_PULLS
+    : Math.max(0, state.kakuhen - boostedUsed);
   saveState();
   pendingResults = results;
+  pendingKakuhen = { triggered:kakuhenTriggered, wasActive:kakuhenWasActive };
 
   /* machine rumble + falling capsules */
   machineWrap.classList.add("rumbling");
+  hidePromoteBanner();
+  stageDim.classList.add("on"); /* 開封まで画面を落としてカプセルに集中 */
   sfxRattle(n >= 10); vibrate([25,40,25,40,40]);
-  var maxRank = -1, maxRarity = "N";
-  results.forEach(function(r){
+  var maxRank = -1, maxRarity = "N", bestIndex = 0, hasBirthday = false;
+  results.forEach(function(r, idx){
+    if(r.type === "birthday") hasBirthday = true;
     var rar = r.type === "birthday" ? "UR" : r.item.rarity;
-    if(RARITY_RANK[rar] > maxRank){ maxRank = RARITY_RANK[rar]; maxRarity = rar; }
+    if(RARITY_RANK[rar] > maxRank){ maxRank = RARITY_RANK[rar]; maxRarity = rar; bestIndex = idx; }
   });
+  /* 昇格演出の計画: 最高レアがSR以上なら、たまに1〜2段下の色で出てきて
+     段階的に本当の色まで上がる。バースデーは対象外（いつもの演出のまま）。
+     結果そのものは絶対に下がらない、見せ方だけの演出。 */
+  var promote = !hasBirthday && maxRank >= RARITY_RANK.SR &&
+    (forcePromote || Math.random() < (PROMOTE_CHANCE[maxRarity] || 0));
+  var promoteRanks = []; /* 表示する段の並び（開始段..本当の段） */
+  if(promote){
+    forcePromote = false;
+    renderTestArmed();
+    var stepsBack = (maxRank >= RARITY_RANK.SSR && Math.random() < 0.5) ? 2 : 1;
+    for(var pr = Math.max(0, maxRank - stepsBack); pr <= maxRank; pr++) promoteRanks.push(pr);
+  }
+  var displayRank = promote ? promoteRanks[0] : maxRank;
+  var displayRarity = RARITY_BY_RANK[displayRank];
+
   dropZone.innerHTML = "";
   var stageRect = $("stage").getBoundingClientRect();
-  var i2, size, x, y;
+  var i2, size, x, y, teaseCapsule = null;
+  function addCapsule(idx, capSize, capX, capY, delay){
+    var el = makeCapsule(capSize, capX, capY, delay);
+    if(idx === bestIndex){
+      /* 最高レアのカプセルだけレア色にする（昇格時は下の色から始まる） */
+      el.classList.add("tease");
+      paintCapsule(el, displayRarity);
+      teaseCapsule = el;
+    }
+    dropZone.appendChild(el);
+  }
   if(n === 1){
     size = Math.min(150, stageRect.width*0.4);
-    dropZone.appendChild(makeCapsule(size, (stageRect.width-size)/2, stageRect.height*0.52, 120));
+    addCapsule(0, size, (stageRect.width-size)/2, stageRect.height*0.52, 120);
   }else{
     var cols = n > 10 ? 10 : 5;
     var gap = n > 10 ? 4 : 10;
@@ -1522,11 +1793,22 @@ function pullInner(n){
     for(i2=0;i2<n;i2++){
       x = startX + (i2%cols)*(size+gap);
       y = startY + Math.floor(i2/cols)*(size+gap);
-      dropZone.appendChild(makeCapsule(size, x, y, 40 + i2*(n > 10 ? 11 : 55)));
+      if(i2 === bestIndex){
+        /* 注目カプセルは大きくして目立たせる（中心はそのまま。100連では特に） */
+        var bigSize = Math.round(size * (n > 10 ? 1.6 : 1.35));
+        addCapsule(i2, bigSize, x - (bigSize-size)/2, y - (bigSize-size)/2,
+                   40 + i2*(n > 10 ? 11 : 55));
+      }else{
+        addCapsule(i2, size, x, y, 40 + i2*(n > 10 ? 11 : 55));
+      }
     }
   }
 
   var dropTime = n === 1 ? 1500 : n > 10 ? 2250 : 1850;
+  function heatHint(rank){
+    return rank >= RARITY_RANK.SR ? "な、なにかすごいの出る…！？" :
+           rank >= RARITY_RANK.R  ? "おっ、光ってる…！" : "開くよ…！";
+  }
   setTimeout(function(){
     var caps = dropZone.querySelectorAll(".capsule");
     for(var j=0;j<caps.length;j++){
@@ -1535,18 +1817,58 @@ function pullInner(n){
          fall delay would otherwise hold the wobble back) */
       caps[j].style.animationDelay = (-(j % 7) * 45) + "ms";
     }
-    if(maxRank >= RARITY_RANK.R) dropZone.classList.add("glow-" + maxRarity);
-    dropZone.classList.add("heat-" + maxRarity);
-    hint.textContent = maxRank >= RARITY_RANK.SR ? "な、なにかすごいの出る…！？" :
-                       maxRank >= RARITY_RANK.R  ? "おっ、光ってる…！" : "開くよ…！";
-    if(maxRank >= RARITY_RANK.SR){ shakeApp("sm"); vibrate([40,30,60]); }
+    /* 昇格時はまず下の段の光り方・ヒントで見せる */
+    if(displayRank >= RARITY_RANK.R) dropZone.classList.add("glow-" + displayRarity);
+    dropZone.classList.add("heat-" + displayRarity);
+    hint.textContent = heatHint(displayRank);
+    if(displayRank >= RARITY_RANK.SR){ shakeApp("sm"); vibrate([40,30,60]); }
   }, dropTime - 620);
-  /* do NOT auto-open: hold the heat (glow + wobble) until the player taps */
-  setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); }, dropTime);
+
+  if(!promote){
+    /* do NOT auto-open: hold the heat (glow + wobble) until the player taps */
+    setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); }, dropTime);
+    return;
+  }
+  /* 昇格演出: 着地して少し待ってから、一段ずつ色・光・音・文字を上げていく。
+     最後の色になってから、いつものタップ待ちに入る。 */
+  var stepMs = 920; /* 一段ごとにしっかり間を取る */
+  promoteRanks.slice(1).forEach(function(rank, idx){
+    var isFinal = rank === maxRank;
+    setTimeout(function(){
+      var rarity = RARITY_BY_RANK[rank];
+      var prevRarity = RARITY_BY_RANK[rank - 1];
+      if(teaseCapsule){
+        paintCapsule(teaseCapsule, rarity);
+        teaseCapsule.classList.remove("wobbling", "promote-pop");
+        void teaseCapsule.offsetWidth;
+        teaseCapsule.classList.add("promote-pop");
+        setTimeout(function(){
+          if(teaseCapsule && teaseCapsule.isConnected){
+            teaseCapsule.classList.remove("promote-pop");
+            teaseCapsule.classList.add("wobbling");
+          }
+        }, 560);
+      }
+      dropZone.classList.remove("glow-" + prevRarity, "heat-" + prevRarity);
+      if(rank >= RARITY_RANK.R) dropZone.classList.add("glow-" + rarity);
+      dropZone.classList.add("heat-" + rarity);
+      showPromoteBanner(isFinal ? "昇格！！" : "昇格…！？", rarity);
+      hint.textContent = isFinal ? heatHint(rank) : "あれ…！？色が変わった！！";
+      flash(flashKindFor(rarity), true);
+      if(rank >= RARITY_RANK.R) spawnFx(rarity, isFinal);
+      sfxPromote(rank, isFinal);
+      shakeApp(isFinal ? "lg" : "sm");
+      vibrate(isFinal ? [60,40,90] : [45,30,60]);
+      liveRegion.textContent = "カプセルが" + rarity + "の色に昇格しました";
+    }, dropTime + 820 + idx*stepMs);
+  });
+  setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); },
+             dropTime + 820 + (promoteRanks.length - 2)*stepMs + 980);
 }
 
 function enterAwaitOpen(maxRank, maxRarity){
   machineWrap.classList.remove("rumbling");
+  hidePromoteBanner();
   dropZone.classList.add("awaiting");
   awaitingOpen = true;
   tapPrompt.textContent = maxRank >= RARITY_RANK.SR ? "タップで開く…！！" : "タップで開く！";
@@ -1566,6 +1888,8 @@ tapToOpen.addEventListener("click", function(){
     /* 開封で何かあっても固まらず、もう一度引ける状態に戻す */
     overlay.classList.remove("open");
     spotlight.className = "spotlight";
+    hidePromoteBanner();
+    stageDim.classList.remove("on");
     dropZone.className = "drop-zone";
     dropZone.innerHTML = "";
     hint.textContent = defaultHint();
@@ -1603,10 +1927,14 @@ function birthdaySlotHtml(revealed){
 
 function revealResults(){
   machineWrap.classList.remove("rumbling");
+  hidePromoteBanner();
+  stageDim.classList.remove("on");
   dropZone.className = "drop-zone";
   dropZone.innerHTML = "";
   hint.textContent = defaultHint();
   updateCounter(true);
+  /* 開封したので、確変の突入/継続/終了を見た目に反映してよい */
+  renderKakuhen();
 
   var results = pendingResults;
   var single = results.length === 1;
@@ -1640,6 +1968,11 @@ function revealResults(){
     spotQueue.sort(function(a, b){
       return (a.type === "birthday" ? 0 : 1) - (b.type === "birthday" ? 0 : 1);
     });
+  }
+  /* 確変突入/継続の瞬間は、NEW演出を全部見たあと最後に出す */
+  if(pendingKakuhen && pendingKakuhen.triggered){
+    spotQueue.push({ type:"kakuhen" });
+    hasSpot = true;
   }
   resultGrid.innerHTML = html;
   overlay.classList.add("open");
@@ -1681,10 +2014,25 @@ function showSpotlight(){
     return;
   }
   var ev = spotQueue[spotIndex];
-  var r = pendingResults[ev.index];
+  var r = ev.type === "kakuhen" ? null : pendingResults[ev.index];
 
-  spotlight.className = "spotlight open " + (ev.type === "birthday" ? "spot-birthday" : "spot-" + r.item.rarity);
-  if(ev.type === "birthday"){
+  spotlight.className = "spotlight open " + (ev.type === "birthday" ? "spot-birthday" :
+    ev.type === "kakuhen" ? "spot-kakuhen" : "spot-" + r.item.rarity);
+  if(ev.type === "kakuhen"){
+    var continued = pendingKakuhen && pendingKakuhen.wasActive;
+    var note = "次の10連、レア率アップ！<br>10連だけ引けるよ。SSR・URが出たら連チャン！";
+    spotContent.innerHTML =
+      '<div class="kakuhen-title">確変<br>' + (continued ? "継続！！" : "突入！！") + '</div>' +
+      '<div class="kakuhen-note">' + note + '</div>';
+    flash("gold", true); shakeApp("xl"); punchZoom();
+    spawnFx("SSR", true); spawnCrack();
+    burstConfetti(190, 1.55); burstParticles(100, RARITY_FX.SSR.sparks, 1.55);
+    setTimeout(function(){ burstConfetti(100, 1.35); rainConfetti(70); }, 650);
+    sfxKakuhen(); vibrate([80,50,80,50,90,50,180]);
+    liveRegion.textContent = continued
+      ? "確変継続。あと" + state.kakuhen + "連レア率アップです"
+      : "確変突入。あと" + state.kakuhen + "連レア率アップです";
+  }else if(ev.type === "birthday"){
     var bdItem = birthdayItem();
     var bdCake = '<svg class="birthday-cake" viewBox="0 0 300 240" role="img" aria-label="バースデーケーキ">' +
         '<ellipse cx="150" cy="222" rx="128" ry="14" fill="rgba(0,0,0,.3)"/>' +
@@ -1751,9 +2099,9 @@ function showSpotlight(){
 
 spotlight.addEventListener("click", function(){
   ensureAudio(); sfxClick();
-  /* flip the slot that just got its spotlight */
+  /* flip the slot that just got its spotlight (kakuhen has no slot) */
   var ev = spotQueue[spotIndex];
-  if(ev){
+  if(ev && ev.type !== "kakuhen"){
     var slot = resultGrid.querySelector('[data-slot="' + ev.index + '"]');
     var r = pendingResults[ev.index];
     if(slot){
@@ -1769,13 +2117,14 @@ spotlight.addEventListener("click", function(){
 function closeResults(){
   overlay.classList.remove("open");
   pendingResults = null;
+  pendingKakuhen = null;
   setBusy(false);
   hint.textContent = defaultHint();
 }
 $("closeResult").addEventListener("click", function(){ ensureAudio(); sfxClick(); closeResults(); });
-$("again1").addEventListener("click", function(){ closeResults(); pull(1); });
+$("again1").addEventListener("click", function(){ if(isKakuhenLocked()) return; closeResults(); pull(1); });
 $("again10").addEventListener("click", function(){ if(isOnePullOnly()) return; closeResults(); pull(10); });
-$("again100").addEventListener("click", function(){ if(isOnePullOnly()) return; closeResults(); pull(100); });
+$("again100").addEventListener("click", function(){ if(isOnePullOnly() || isKakuhenLocked()) return; closeResults(); pull(100); });
 $("toZukan").addEventListener("click", function(){ ensureAudio(); sfxClick(); closeResults(); switchTab("zukan"); });
 pull1Btn.addEventListener("click", function(){ pull(1); });
 pull10Btn.addEventListener("click", function(){ pull(10); });
@@ -1833,9 +2182,11 @@ $("resetYes").addEventListener("click", function(){
   state.count = 0;
   state.owned = {};
   state.birthdayDone = false;
+  state.kakuhen = 0;
   saveState();
   resetOverlay.classList.remove("open");
   updateCounter(true);
+  renderKakuhen();
   renderZukan();
   syncPullState();
   liveRegion.textContent = "リセットしました。0連目から再開できます";
@@ -2191,6 +2542,7 @@ function initUnlock(){
    閉じるのは × ボタンか、同じジェスチャの再実行。 */
 function syncTestPanel(){
   testPanel.classList.toggle("open", testPanelOpen);
+  renderTestArmed();
   if(testPanelOpen && document.activeElement !== testCountInput){
     testCountInput.value = state.count;
   }
@@ -2225,6 +2577,53 @@ function moveToTestCount(){
 }
 testMoveBtn.addEventListener("click", moveToTestCount);
 test1226Btn.addEventListener("click", function(){ applyTestCount(BIRTHDAY_AT - 1); });
+/* 確変・昇格の確認用: 確変の入り切り、次の1個をSSR確定、次の昇格を確定 */
+function renderTestArmed(){
+  $("testSsrBtn").classList.toggle("armed", forceRarity === "SSR");
+  $("testPromoteBtn").classList.toggle("armed", forcePromote);
+  $("testKakuhenBtn").classList.toggle("armed", state.kakuhen > 0);
+}
+$("testKakuhenBtn").addEventListener("click", function(){
+  if(busy || locked) return;
+  state.kakuhen = state.kakuhen > 0 ? 0 : KAKUHEN_PULLS;
+  saveState();
+  renderKakuhen();
+  renderTestArmed();
+  liveRegion.textContent = state.kakuhen > 0
+    ? "テスト用に確変に入りました。あと" + state.kakuhen + "連です"
+    : "テスト用に確変を終わらせました";
+});
+$("testSsrBtn").addEventListener("click", function(){
+  forceRarity = forceRarity === "SSR" ? null : "SSR";
+  renderTestArmed();
+  liveRegion.textContent = forceRarity
+    ? "テスト用に次の1個をSSR確定にしました" : "SSR確定を取り消しました";
+});
+$("testPromoteBtn").addEventListener("click", function(){
+  forcePromote = !forcePromote;
+  renderTestArmed();
+  liveRegion.textContent = forcePromote
+    ? "テスト用に次の昇格演出を確定にしました（SR以上が出た時）"
+    : "昇格確定を取り消しました";
+});
+/* 図鑑の確認用: 全素材（BD含む）を所持済みにする / 所持だけ空にする。
+   連数と確変はそのまま。埋める時は既存の個数が多ければそちらを残す。 */
+$("testFillZukanBtn").addEventListener("click", function(){
+  if(busy || locked) return;
+  ITEMS.forEach(function(it){
+    if(!state.owned[it.id] || state.owned[it.id] < 1) state.owned[it.id] = 1;
+  });
+  saveState();
+  renderZukan();
+  liveRegion.textContent = "テスト用に図鑑を全部埋めました（" + ITEMS.length + "種類）";
+});
+$("testClearZukanBtn").addEventListener("click", function(){
+  if(busy || locked) return;
+  state.owned = {};
+  saveState();
+  renderZukan();
+  liveRegion.textContent = "テスト用に図鑑を空にしました。連数はそのままです";
+});
 testCloseBtn.addEventListener("click", function(){
   if(testPanelOpen) toggleTestPanel();
 });
@@ -2235,6 +2634,8 @@ testCountInput.addEventListener("keydown", function(e){
 /* ---------- init ---------- */
 loadState();
 updateCounter(false);
+renderKakuhen();
+renderTestArmed();
 renderMute();
 renderVolume();
 syncPullState();
