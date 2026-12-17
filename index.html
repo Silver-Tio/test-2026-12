@@ -228,6 +228,18 @@
     .kakuhen-banner{font-size:1.08rem; padding:7px 12px; gap:6px;}
     .kakuhen-banner .kakuhen-sub{font-size:.72rem; padding:2px 9px;}
   }
+  /* 確変の辞退: コンプ目的で100連に戻りたい時用。帯のすぐ下・画面上部に
+     小さく置き、下部の10連ボタンとは離して誤タップを避ける。 */
+  .kakuhen-decline-row{display:none; justify-content:flex-end; margin-top:8px;}
+  body.kakuhen .kakuhen-decline-row{display:flex;}
+  .kakuhen-decline{min-height:2.25rem; padding:4px 16px; border-radius:999px;
+    border:2px solid rgba(61,43,0,.55); background:rgba(255,253,244,.88);
+    color:var(--ink-soft); font-weight:900; font-size:.85rem;
+    box-shadow:0 3px 0 rgba(61,43,0,.35);
+    transition:transform .08s, box-shadow .08s;}
+  .kakuhen-decline:active:not(:disabled){transform:translateY(2px); box-shadow:0 1px 0 rgba(61,43,0,.35);}
+  .kakuhen-decline:disabled{opacity:.45;}
+  .kakuhen-decline:focus-visible{outline:3px solid var(--pink-deep); outline-offset:2px;}
   /* kakuhen entry / continuation spotlight */
   .spotlight.spot-kakuhen{background:rgba(96,16,0,.8);}
   .spotlight.spot-kakuhen .rays{
@@ -721,6 +733,10 @@
     <span id="kakuhenText">確変中！あと10連</span>
     <span class="kakuhen-sub" id="kakuhenSub">10連だけ引けるよ</span>
   </div>
+  <!-- 確変中だけ出る辞退ボタン（帯の下・10連ボタンから離した位置） -->
+  <div class="kakuhen-decline-row">
+    <button class="kakuhen-decline" id="kakuhenDeclineBtn" type="button">確変を辞退する</button>
+  </div>
 
   <!-- ===== gacha view ===== -->
   <main id="gachaView">
@@ -1082,6 +1098,7 @@ var flashEl = $("flash"), liveRegion = $("liveRegion");
 var tapToOpen = $("tapToOpen"), tapPrompt = $("tapPrompt");
 var kakuhenBanner = $("kakuhenBanner"), kakuhenText = $("kakuhenText");
 var kakuhenSub = $("kakuhenSub");
+var kakuhenDeclineBtn = $("kakuhenDeclineBtn");
 var promoteBanner = $("promoteBanner");
 var stageDim = $("stageDim");
 
@@ -1139,6 +1156,8 @@ function refreshPullButtons(){
   again1Btn.classList.toggle("only-next", oneOnly);
   pull10Btn.classList.toggle("only-next", kLock && !dis);
   again10Btn.classList.toggle("only-next", kLock);
+  /* 引いている最中は辞退できない（開封前の確変突入を消してしまわないため） */
+  kakuhenDeclineBtn.disabled = dis || state.kakuhen <= 0;
 }
 function syncPullState(){
   refreshPullButtons();
@@ -2130,6 +2149,23 @@ pull1Btn.addEventListener("click", function(){ pull(1); });
 pull10Btn.addEventListener("click", function(){ pull(10); });
 pull100Btn.addEventListener("click", function(){ pull(100); });
 
+/* 確変の辞退: 確認なしで即終了する。連数と図鑑には触らず、残りだけ0にして
+   熱い見た目を消し、ボタンは通常ルール（1226連目なら1連だけ）に戻す。
+   あとでSSR/URが出れば、また普通に確変へ入れる。 */
+kakuhenDeclineBtn.addEventListener("click", function(){
+  if(busy || locked || state.kakuhen <= 0) return;
+  ensureAudio();
+  state.kakuhen = 0;
+  saveState();
+  renderKakuhen();
+  syncPullState();
+  liveRegion.textContent = isOnePullOnly()
+    ? "確変を辞退しました。あと1回引けます"
+    : "確変を辞退しました。1連・10連・100連が引けます";
+  tone(660, 0, 0.14, "triangle", 0.3);
+  tone(440, 0.12, 0.22, "triangle", 0.3);
+});
+
 /* ---------- mute & volume ---------- */
 var muteBtn = $("muteBtn");
 var volumeSlider = $("volumeSlider"), volumeValue = $("volumeValue");
@@ -2588,6 +2624,7 @@ $("testKakuhenBtn").addEventListener("click", function(){
   state.kakuhen = state.kakuhen > 0 ? 0 : KAKUHEN_PULLS;
   saveState();
   renderKakuhen();
+  syncPullState();
   renderTestArmed();
   liveRegion.textContent = state.kakuhen > 0
     ? "テスト用に確変に入りました。あと" + state.kakuhen + "連です"
