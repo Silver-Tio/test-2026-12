@@ -1659,9 +1659,10 @@
   /* ============================================================
      暗転演出（学マス式・「ピチュん」）
      引くと照明が一瞬で落ちて真っ暗になり、中心の光点が縮んで
-     消えたあと、カプセルの周りだけスポットライトが戻ってくる。
+     消えたあとも真っ暗なまま止まる。一回タップするとカプセルの
+     周りだけスポットライトが戻ってきて、もう一回タップで開く。
      レアが高いほど暗転は深く、戻りはゆっくり、光の色は強く。
-     昇格のたびに小さく再暗転（ピチュん）してから一段深く光る。
+     昇格のたびに小さく再暗転（ピチュん）してから一段深く光る（自動）。
      ============================================================ */
   @property --hrx{syntax:"<length>"; inherits:false; initial-value:10px;}
   @property --hry{syntax:"<length>"; inherits:false; initial-value:10px;}
@@ -1735,10 +1736,25 @@
     30%{filter:brightness(.3);}
     44%{filter:brightness(.08);}
     100%{filter:brightness(1);}}
+  /* 暗転の真っ暗待ち: 光点が消えたら純黒で止まり、一回タップするまで
+     何も見せない（確変の赤枠も覆う）。案内はしばらくしてから薄く出す。 */
+  #blackoutTap{position:fixed; inset:0; z-index:27; display:none;
+    align-items:flex-end; justify-content:center; background:#000; opacity:0;
+    border:none; padding:0 16px calc(9dvh + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    cursor:pointer; transition:opacity .22s ease-out;}
+  #blackoutTap.open{display:flex;}
+  #blackoutTap.solid{opacity:1;}
+  #blackoutTap:focus-visible{outline:3px solid rgba(255,255,255,.55); outline-offset:-6px;}
+  #blackoutTap span{font-weight:900; font-size:.95rem; letter-spacing:.4em;
+    color:rgba(255,255,255,.42); opacity:0;
+    animation:blackoutHint 2.4s ease-in-out 1.15s infinite alternate;}
+  @keyframes blackoutHint{0%{opacity:0}35%{opacity:1}100%{opacity:.45}}
   @media (prefers-reduced-motion: reduce){
     #darken{transition-duration:.01s,.01s,.01s;}
     #darkenSpark.zap,.spotlight.open{animation:none;}
     #darkenSpark{display:none;}
+    #blackoutTap{transition:none;}
+    #blackoutTap span{animation:none; opacity:.7;}
   }
 </style>
 </head>
@@ -1951,6 +1967,11 @@
   <div id="spotContent" style="position:relative; display:flex; flex-direction:column; align-items:center; gap:14px;"></div>
   <button class="tap-next" type="button">タップでつづける</button>
 </div>
+
+<!-- blackout wait layer: pitch black after the pichun until one tap -->
+<button id="blackoutTap" type="button" aria-label="タップで光を戻す">
+  <span aria-hidden="true">タップ</span>
+</button>
 
 <!-- tap-to-open wait layer: covers the screen after the capsules land -->
 <button id="tapToOpen" type="button" aria-label="タップでカプセルを開く">
@@ -2173,6 +2194,7 @@ var kakuhenDeclineBtn = $("kakuhenDeclineBtn");
 var promoteBanner = $("promoteBanner");
 var stageDim = $("stageDim");
 var darkenEl = $("darken"), darkenSpark = $("darkenSpark");
+var blackoutTap = $("blackoutTap");
 
 var busy = false;           /* animation / overlay in progress */
 var locked = false;         /* enc: materials not decrypted yet */
@@ -2800,8 +2822,9 @@ function hidePromoteBanner(){
 }
 
 /* ---------- 暗転（ピチュん）制御 ----------
-   cut: 一瞬で真っ暗＋光点が縮む → emerge: カプセルの周りだけ
-   スポットライトが戻り、タップ待ちの間そのまま暗い。
+   cut: 一瞬で真っ暗＋光点が縮む → 真っ暗なままタップ待ち →
+   一回タップで emerge: カプセルの周りだけスポットライトが戻り、
+   開封タップ待ちの間そのまま暗い。
    深さ・戻りの速さ・光の色は表示中のレア（昇格前は下の段）で決まる。 */
 var darkenTarget = { rx:260, ry:300 };
 function darkenSparkZap(){
@@ -2837,12 +2860,46 @@ function darkenPromote(rarity){
   setTimeout(function(){ darkenEmerge(rarity); }, 190);
 }
 function darkenOff(){
+  cancelBlackoutWait(); /* 照明が戻る時は真っ暗待ちも必ず終わらせる */
   if(!darkenEl.classList.contains("on")){ darkenEl.className = ""; return; }
   darkenEl.className = "offing";
   setTimeout(function(){
     if(darkenEl.className === "offing") darkenEl.className = "";
   }, 360);
 }
+
+/* 真っ暗待ち: cut のあと純黒で止め、一回タップされたら onTap を呼ぶ。
+   光点が消えるまでのタップは受け付けない（連打で飛ばせないように）。
+   案内文字はCSS側で少し遅れて薄く出る。 */
+var blackoutOnTap = null, blackoutReady = false;
+var blackoutSolidTimer = null, blackoutReadyTimer = null;
+function beginBlackoutWait(onTap){
+  blackoutOnTap = onTap;
+  blackoutReady = false;
+  blackoutTap.className = "open";
+  clearTimeout(blackoutReadyTimer);
+  blackoutReadyTimer = setTimeout(function(){ blackoutReady = true; }, 680);
+  clearTimeout(blackoutSolidTimer);
+  blackoutSolidTimer = setTimeout(function(){
+    if(blackoutOnTap) blackoutTap.classList.add("solid");
+  }, 500); /* 光点（.48s）が消えてから純黒にする */
+  liveRegion.textContent = "真っ暗になりました。タップすると光が戻ります";
+  try{ blackoutTap.focus({ preventScroll:true }); }catch(e){}
+}
+function cancelBlackoutWait(){
+  blackoutOnTap = null;
+  blackoutReady = false;
+  clearTimeout(blackoutSolidTimer);
+  clearTimeout(blackoutReadyTimer);
+  blackoutTap.className = "";
+}
+blackoutTap.addEventListener("click", function(){
+  if(!blackoutOnTap || !blackoutReady) return;
+  var onTap = blackoutOnTap;
+  cancelBlackoutWait();
+  try{ ensureAudio(); }catch(e){}
+  onTap();
+});
 
 function pull(n){
   if(busy || locked) return;
@@ -2984,23 +3041,30 @@ function pullInner(n){
     }
   }
 
-  /* 暗転: 回り始めてすぐ「ピチュん」と照明が落ち、真っ暗の中で
-     光点が消えたあと、カプセルの周りだけスポットライトが戻る。
+  /* 暗転: 回り始めてすぐ「ピチュん」と照明が落ち、真っ暗なまま止まる。
+     一回タップするとカプセルの周りだけスポットライトが戻り、
+     そこから着地の揺れ・昇格・開封タップ待ちへ進む（もう一回タップで開封）。
      多連でも暗転は1回だけ。深さは表示中のレア（昇格前は下の段）。
-     全体の長さは今まで通り（暗転は落下・着地に重ねる）。 */
+     バースデー（1227連目）も同じ流れ。 */
   var darkCx = stageRect.left + stageRect.width/2;
   var darkCy = stageRect.top + stageRect.height*(n === 1 ? 0.52 : n > 10 ? 0.55 : 0.60);
   darkCy = Math.max(130, Math.min(window.innerHeight - 150, darkCy));
   var darkRx = Math.min(window.innerWidth*0.46, n === 1 ? 255 : 345);
   var darkRy = Math.min(window.innerHeight*0.42, darkRx*(n > 10 ? 0.95 : 1.18));
-  setTimeout(function(){ darkenCut(darkCx, darkCy, darkRx, darkRy, displayRarity); }, 170);
-  setTimeout(function(){ darkenEmerge(displayRarity); }, 610);
-
-  var dropTime = n === 1 ? 1500 : n > 10 ? 2250 : 1850;
+  /* 光が戻ってから開封タップ待ちまでの長さ（連数が多いほど長く見せる） */
+  var awaitDelay = n === 1 ? 1050 : n > 10 ? 1800 : 1400;
   function heatHint(rank){
     return rank >= RARITY_RANK.SR ? "な、なにかすごいの出る…！？" :
            rank >= RARITY_RANK.R  ? "おっ、光ってる…！" : "開くよ…！";
   }
+  setTimeout(function(){
+    darkenCut(darkCx, darkCy, darkRx, darkRy, displayRarity);
+    hint.textContent = "……！？";
+    beginBlackoutWait(startEmerge);
+  }, 170);
+
+  function startEmerge(){
+  darkenEmerge(displayRarity);
   setTimeout(function(){
     var caps = dropZone.querySelectorAll(".capsule");
     for(var j=0;j<caps.length;j++){
@@ -3014,11 +3078,11 @@ function pullInner(n){
     dropZone.classList.add("heat-" + displayRarity);
     hint.textContent = heatHint(displayRank);
     if(displayRank >= RARITY_RANK.SR){ shakeApp("sm"); vibrate([40,30,60]); }
-  }, dropTime - 620);
+  }, awaitDelay - 620);
 
   if(!promote){
     /* do NOT auto-open: hold the heat (glow + wobble) until the player taps */
-    setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); }, dropTime);
+    setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); }, awaitDelay);
     return;
   }
   /* 昇格演出: 着地して少し待ってから、一段ずつ色・光・音・文字を上げていく。
@@ -3056,10 +3120,11 @@ function pullInner(n){
       shakeApp(isFinal ? "lg" : "sm");
       vibrate(isFinal ? [60,40,90] : [45,30,60]);
       liveRegion.textContent = "カプセルが" + rarity + "の色に昇格しました";
-    }, dropTime + 820 + idx*stepMs);
+    }, awaitDelay + 820 + idx*stepMs);
   });
   setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); },
-             dropTime + 820 + (promoteRanks.length - 2)*stepMs + 980);
+             awaitDelay + 820 + (promoteRanks.length - 2)*stepMs + 980);
+  } /* startEmerge: 真っ暗待ちの一回タップでここから進む */
 }
 
 function enterAwaitOpen(maxRank, maxRarity){
@@ -3829,7 +3894,8 @@ $("testPromoteBtn").addEventListener("click", function(){
 });
 /* 暗転（ピチュん）の確認用: 引かずに演出だけ再生する。連数・図鑑・確変は
    一切触らない。押すたびに深さが UR→SSR→SR→R→N→UR… と切り替わり、
-   ボタンには次に再生する深さが出る（最初は一番深いUR）。 */
+   ボタンには次に再生する深さが出る（最初は一番深いUR）。
+   本番と同じく真っ暗で止まり、一回タップで光が戻る。 */
 var darkenPreviewRarities = ["UR", "SSR", "SR", "R", "N"];
 var darkenPreviewIndex = 0, darkenPreviewing = false;
 function renderDarkenPreviewBtn(){
@@ -3857,16 +3923,18 @@ $("testDarkenBtn").addEventListener("click", function(){
   }
   var rx = Math.min(window.innerWidth * 0.46, 255);
   var ry = Math.min(window.innerHeight * 0.42, rx * 1.18);
-  liveRegion.textContent =
-    "テスト用に" + rarity + "の暗転演出を再生しています。連数は変わりません";
   darkenCut(cx, cy, rx, ry, rarity);           /* ピチュん: 一瞬で真っ暗 */
-  setTimeout(function(){ darkenEmerge(rarity); }, 440);  /* スポットライトが戻る */
-  setTimeout(function(){ darkenOff(); }, 2100);          /* 照明が戻る */
-  setTimeout(function(){
-    darkenPreviewing = false;
-    setBusy(false);
-    syncPullState();
-  }, 2500);
+  beginBlackoutWait(function(){                /* 真っ暗で止まり、タップで戻る */
+    darkenEmerge(rarity);                      /* スポットライトが戻る */
+    setTimeout(function(){ darkenOff(); }, 1660);          /* 照明が戻る */
+    setTimeout(function(){
+      darkenPreviewing = false;
+      setBusy(false);
+      syncPullState();
+    }, 2060);
+  });
+  liveRegion.textContent =
+    "テスト用に" + rarity + "の暗転です。タップすると光が戻ります。連数は変わりません";
 });
 /* 図鑑の確認用: 全素材（BD含む）を所持済みにする / 所持だけ空にする。
    連数と確変はそのまま。埋める時は既存の個数が多ければそちらを残す。 */
