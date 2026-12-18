@@ -1896,6 +1896,7 @@
     <button id="testKakuhenBtn" type="button">確変</button>
     <button id="testSsrBtn" type="button">次SSR</button>
     <button id="testPromoteBtn" type="button">次昇格</button>
+    <button id="testDarkenBtn" type="button" aria-label="暗転演出を再生（次はURの深さ）">暗転 UR</button>
     <button id="testFillZukanBtn" type="button">図鑑を埋める</button>
     <button id="testClearZukanBtn" type="button">図鑑を空にする</button>
     <button class="test-close" id="testCloseBtn" type="button" aria-label="テストパネルを閉じる">×</button>
@@ -3825,6 +3826,47 @@ $("testPromoteBtn").addEventListener("click", function(){
   liveRegion.textContent = forcePromote
     ? "テスト用に次の昇格演出を確定にしました（SR以上が出た時）"
     : "昇格確定を取り消しました";
+});
+/* 暗転（ピチュん）の確認用: 引かずに演出だけ再生する。連数・図鑑・確変は
+   一切触らない。押すたびに深さが UR→SSR→SR→R→N→UR… と切り替わり、
+   ボタンには次に再生する深さが出る（最初は一番深いUR）。 */
+var darkenPreviewRarities = ["UR", "SSR", "SR", "R", "N"];
+var darkenPreviewIndex = 0, darkenPreviewing = false;
+function renderDarkenPreviewBtn(){
+  var next = darkenPreviewRarities[darkenPreviewIndex];
+  $("testDarkenBtn").textContent = "暗転 " + next;
+  $("testDarkenBtn").setAttribute("aria-label",
+    "暗転演出を再生（次は" + next + "の深さ）");
+}
+$("testDarkenBtn").addEventListener("click", function(){
+  if(busy || locked || darkenPreviewing) return;
+  var rarity = darkenPreviewRarities[darkenPreviewIndex];
+  darkenPreviewIndex = (darkenPreviewIndex + 1) % darkenPreviewRarities.length;
+  renderDarkenPreviewBtn();
+  darkenPreviewing = true;
+  setBusy(true); /* 再生中は引けないようにして、本番の暗転と混ざらないようにする */
+  try{ ensureAudio(); }catch(e){}
+  /* 光の中心はマシン。図鑑表示中などで見えていない時は画面中央 */
+  var cx = window.innerWidth / 2, cy = window.innerHeight * 0.46;
+  var rect = machineWrap.getBoundingClientRect();
+  if(rect.width > 0 && rect.height > 0){
+    try{ machineWrap.scrollIntoView({ block:"center", behavior:"auto" }); }catch(e){}
+    rect = machineWrap.getBoundingClientRect();
+    cx = rect.left + rect.width / 2;
+    cy = Math.max(130, Math.min(window.innerHeight - 150, rect.top + rect.height * 0.52));
+  }
+  var rx = Math.min(window.innerWidth * 0.46, 255);
+  var ry = Math.min(window.innerHeight * 0.42, rx * 1.18);
+  liveRegion.textContent =
+    "テスト用に" + rarity + "の暗転演出を再生しています。連数は変わりません";
+  darkenCut(cx, cy, rx, ry, rarity);           /* ピチュん: 一瞬で真っ暗 */
+  setTimeout(function(){ darkenEmerge(rarity); }, 440);  /* スポットライトが戻る */
+  setTimeout(function(){ darkenOff(); }, 2100);          /* 照明が戻る */
+  setTimeout(function(){
+    darkenPreviewing = false;
+    setBusy(false);
+    syncPullState();
+  }, 2500);
 });
 /* 図鑑の確認用: 全素材（BD含む）を所持済みにする / 所持だけ空にする。
    連数と確変はそのまま。埋める時は既存の個数が多ければそちらを残す。 */
