@@ -1655,6 +1655,91 @@
       drop-shadow(0 1.6px 0 var(--ink)) drop-shadow(0 -1.6px 0 var(--ink))
       drop-shadow(3px 3px 0 rgba(28,15,0,.85));}
   .spotlight .tap-next{color:#e6005c;}
+
+  /* ============================================================
+     暗転演出（学マス式・「ピチュん」）
+     引くと照明が一瞬で落ちて真っ暗になり、中心の光点が縮んで
+     消えたあと、カプセルの周りだけスポットライトが戻ってくる。
+     レアが高いほど暗転は深く、戻りはゆっくり、光の色は強く。
+     昇格のたびに小さく再暗転（ピチュん）してから一段深く光る。
+     ============================================================ */
+  @property --hrx{syntax:"<length>"; inherits:false; initial-value:10px;}
+  @property --hry{syntax:"<length>"; inherits:false; initial-value:10px;}
+  #darken{position:fixed; inset:0; z-index:23; pointer-events:none; opacity:0;
+    --depth:.62; --emerge:.55s; --glow:rgba(255,230,0,.30);
+    --sx:50vw; --sy:46vh; --hrx:10px; --hry:10px;
+    background:radial-gradient(ellipse var(--hrx) var(--hry) at var(--sx) var(--sy),
+      rgba(0,0,0,0) 0%, rgba(0,0,0,0) 42%,
+      rgba(4,1,16,.78) 72%, rgba(1,0,8,.99) 100%);
+    transition:opacity var(--emerge) ease-out, --hrx var(--emerge) ease-out, --hry var(--emerge) ease-out;}
+  #darken.on{opacity:var(--depth);}
+  /* ピチュん: フェードじゃなく一瞬で落とす */
+  #darken.on.cut{opacity:.99; transition-duration:.06s,.06s,.06s;}
+  #darken.offing{opacity:0; transition-duration:.32s,.32s,.32s;}
+  #darken.depth-N{--depth:.68; --emerge:.5s;  --glow:rgba(255,230,0,.26);}
+  #darken.depth-R{--depth:.78; --emerge:.6s;  --glow:rgba(77,216,255,.42);}
+  #darken.depth-SR{--depth:.87; --emerge:.72s; --glow:rgba(180,92,255,.55);}
+  #darken.depth-SSR{--depth:.93; --emerge:.86s; --glow:rgba(255,190,0,.66);}
+  #darken.depth-UR{--depth:.97; --emerge:.98s; --glow:rgba(255,46,136,.72);}
+  /* スポットライトの光だまり（暗転からカプセルの光が戻る） */
+  #darken::before{content:""; position:absolute; left:var(--sx); top:var(--sy);
+    width:calc(var(--hrx) * 2.15); height:calc(var(--hry) * 2.15);
+    transform:translate(-50%,-50%); border-radius:50%;
+    background:radial-gradient(ellipse at center, var(--glow) 0%, transparent 62%);
+    mix-blend-mode:screen;}
+  /* 光の円錐: 上から落ちるステージライト */
+  #darken::after{content:""; position:absolute; left:var(--sx); top:0;
+    width:calc(var(--hrx) * 1.7); height:var(--sy);
+    transform:translateX(-50%);
+    clip-path:polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+    background:linear-gradient(180deg, transparent, var(--glow));
+    opacity:.5; mix-blend-mode:screen;}
+  /* ピチュんの光点: 明滅しながら縮んで消える */
+  #darkenSpark{position:absolute; left:var(--sx); top:var(--sy);
+    width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
+    background:radial-gradient(circle, #fff 0 22%, #ffe600 42%, transparent 72%);
+    opacity:0; pointer-events:none;}
+  #darkenSpark::before,#darkenSpark::after{content:""; position:absolute;
+    left:50%; top:50%; background:linear-gradient(90deg,transparent,#fff,#ffe600,transparent);}
+  #darkenSpark::before{width:120px; height:3px; transform:translate(-50%,-50%);}
+  #darkenSpark::after{width:3px; height:120px; transform:translate(-50%,-50%);
+    background:linear-gradient(180deg,transparent,#fff,#ffe600,transparent);}
+  #darkenSpark.zap{animation:pichunSpark .48s ease-out forwards;}
+  @keyframes pichunSpark{
+    0%{opacity:0; transform:scale(2.6) rotate(0deg);}
+    14%{opacity:1; transform:scale(1.7) rotate(18deg);}
+    30%{opacity:.25; transform:scale(1.25) rotate(-12deg);}
+    46%{opacity:1; transform:scale(.85) rotate(24deg);}
+    68%{opacity:.55; transform:scale(.42) rotate(-8deg);}
+    100%{opacity:0; transform:scale(.08) rotate(0deg);}}
+
+  /* NEW等のスポットライトも暗転から: 周辺はほぼ真っ黒、中心だけ光る */
+  .spotlight{background:
+    radial-gradient(ellipse 64% 56% at 50% 46%, rgba(0,0,0,0) 0 36%, rgba(2,0,12,.78) 70%, rgba(0,0,5,.97) 100%),
+    rgba(10,6,24,.94);}
+  .spotlight.spot-SR{background:
+    radial-gradient(ellipse 64% 56% at 50% 46%, rgba(60,0,110,.12) 0 36%, rgba(16,0,40,.86) 70%, rgba(2,0,10,.98) 100%),
+    rgba(24,4,52,.95);}
+  .spotlight.spot-SSR{background:
+    radial-gradient(ellipse 64% 56% at 50% 46%, rgba(120,72,0,.14) 0 36%, rgba(40,24,0,.88) 70%, rgba(8,4,0,.98) 100%),
+    rgba(52,34,0,.95);}
+  .spotlight.spot-UR,.spotlight.spot-birthday{background:
+    radial-gradient(ellipse 64% 56% at 50% 46%, rgba(120,0,70,.16) 0 36%, rgba(44,2,34,.9) 70%, rgba(8,0,8,.98) 100%),
+    rgba(52,6,42,.95);}
+  .spotlight.spot-kakuhen{background:
+    radial-gradient(ellipse 64% 56% at 50% 46%, rgba(130,40,0,.16) 0 36%, rgba(52,12,0,.9) 70%, rgba(10,2,0,.98) 100%),
+    rgba(62,16,0,.95);}
+  .spotlight.open{animation:spotPichun .55s ease-out;}
+  @keyframes spotPichun{
+    0%,16%{filter:brightness(0);}
+    30%{filter:brightness(.3);}
+    44%{filter:brightness(.08);}
+    100%{filter:brightness(1);}}
+  @media (prefers-reduced-motion: reduce){
+    #darken{transition-duration:.01s,.01s,.01s;}
+    #darkenSpark.zap,.spotlight.open{animation:none;}
+    #darkenSpark{display:none;}
+  }
 </style>
 </head>
 <body>
@@ -1676,6 +1761,7 @@
 <div class="ticker ticker-top" aria-hidden="true"><div class="ticker-track"><span>★ キラキラ ★ 大放出 ★ 昇格 ★ 確変 ★ コンプリート ★ レア確定級の興奮 ★ キラキラ ★ 大放出 ★ 昇格 ★ 確変 ★ コンプリート ★ レア確定級の興奮&nbsp;</span><span>★ キラキラ ★ 大放出 ★ 昇格 ★ 確変 ★ コンプリート ★ レア確定級の興奮 ★ キラキラ ★ 大放出 ★ 昇格 ★ 確変 ★ コンプリート ★ レア確定級の興奮&nbsp;</span></div></div>
 <div class="ticker ticker-bottom" aria-hidden="true"><div class="ticker-track reverse"><span>♪ 回せ回せ ♪ 当たれ当たれ ♪ キラキラ ♪ 大放出 ♪ 回せ回せ ♪ 当たれ当たれ ♪ キラキラ ♪ 大放出&nbsp;</span><span>♪ 回せ回せ ♪ 当たれ当たれ ♪ キラキラ ♪ 大放出 ♪ 回せ回せ ♪ 当たれ当たれ ♪ キラキラ ♪ 大放出&nbsp;</span></div></div>
 <div id="kakuhenFrame" aria-hidden="true"></div>
+<div id="darken" aria-hidden="true"><div id="darkenSpark"></div></div>
 <div id="promoteBanner" aria-hidden="true"></div>
 <div class="flash" id="flash" aria-hidden="true"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
@@ -2085,6 +2171,7 @@ var kakuhenSub = $("kakuhenSub");
 var kakuhenDeclineBtn = $("kakuhenDeclineBtn");
 var promoteBanner = $("promoteBanner");
 var stageDim = $("stageDim");
+var darkenEl = $("darken"), darkenSpark = $("darkenSpark");
 
 var busy = false;           /* animation / overlay in progress */
 var locked = false;         /* enc: materials not decrypted yet */
@@ -2272,6 +2359,47 @@ function sfxFanfare(rarity){
     tone(NOTE.G6, 0.72, 1.4, "triangle", 0.48); tone(NOTE.C7, 0.72, 1.4, "sine", 0.42);
     for(i=0;i<22;i++) tone(1700 + Math.random()*3000, 0.66 + i*0.065, 0.26, "sine", 0.22);
     noiseBurst(0.62, 1.0, 0.24, 6800); noiseBurst(1.25, 0.7, 0.16, 7600); }
+}
+function sfxPichun(rank, mini, soft){
+  /* 暗転の「ピチュん」: 高い音が一瞬で落ちる＋小さな放電ノイズ。
+     昇格の再暗転では段が上がるほど少し高く鳴る。 */
+  if(!audioCtx) return;
+  var t = audioCtx.currentTime;
+  var vol = soft ? 0.1 : mini ? 0.15 : 0.2;
+  var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(2300 + rank*280 + (mini ? 350 : 0), t);
+  osc.frequency.exponentialRampToValueAtTime(620, t + 0.15);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t); osc.stop(t + 0.22);
+  /* 放電のジッという短いノイズ */
+  var len = Math.max(1, (audioCtx.sampleRate * 0.07)|0);
+  var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  var data = buf.getChannelData(0);
+  for(var i=0;i<len;i++) data[i] = (Math.random()*2-1) * (1 - i/len);
+  var src = audioCtx.createBufferSource(); src.buffer = buf;
+  var filter = audioCtx.createBiquadFilter(); filter.type = "bandpass";
+  filter.frequency.value = 5400; filter.Q.value = 1.1;
+  var ng = audioCtx.createGain(); ng.gain.value = vol * 0.9;
+  src.connect(filter); filter.connect(ng); ng.connect(masterGain);
+  src.start(t);
+}
+function sfxDarkenSwell(rank){
+  /* 暗転から光が戻る下で鳴る低い唸り（レアが高いほど長く・強く） */
+  if(!audioCtx) return;
+  var t = audioCtx.currentTime;
+  var dur = 0.55 + rank*0.13;
+  var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(50, t);
+  osc.frequency.exponentialRampToValueAtTime(84 + rank*7, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.07 + rank*0.018, t + dur*0.55);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.12);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t); osc.stop(t + dur + 0.16);
 }
 function sfxAnticipation(rank){ /* one rising sting as the tap-wait begins */
   if(rank >= 3){
@@ -2670,6 +2798,51 @@ function hidePromoteBanner(){
   promoteBanner.textContent = "";
 }
 
+/* ---------- 暗転（ピチュん）制御 ----------
+   cut: 一瞬で真っ暗＋光点が縮む → emerge: カプセルの周りだけ
+   スポットライトが戻り、タップ待ちの間そのまま暗い。
+   深さ・戻りの速さ・光の色は表示中のレア（昇格前は下の段）で決まる。 */
+var darkenTarget = { rx:260, ry:300 };
+function darkenSparkZap(){
+  darkenSpark.classList.remove("zap"); void darkenSpark.offsetWidth;
+  darkenSpark.classList.add("zap");
+}
+function darkenCut(cx, cy, rx, ry, rarity){
+  darkenTarget = { rx:rx, ry:ry };
+  darkenEl.style.setProperty("--sx", cx + "px");
+  darkenEl.style.setProperty("--sy", cy + "px");
+  darkenEl.style.setProperty("--hrx", "10px");
+  darkenEl.style.setProperty("--hry", "10px");
+  darkenEl.className = "on cut depth-" + rarity;
+  darkenSparkZap();
+  sfxPichun(RARITY_RANK[rarity] || 0, false, false);
+  vibrate(28);
+}
+function darkenEmerge(rarity){
+  if(!darkenEl.classList.contains("on")) return;
+  darkenEl.className = "on depth-" + rarity;
+  darkenEl.style.setProperty("--hrx", darkenTarget.rx + "px");
+  darkenEl.style.setProperty("--hry", darkenTarget.ry + "px");
+  sfxDarkenSwell(RARITY_RANK[rarity] || 0);
+}
+function darkenPromote(rarity){
+  /* 昇格の一段ごとに小さく再暗転して、一段深い光で戻る */
+  if(!darkenEl.classList.contains("on")) return;
+  darkenEl.className = "on cut depth-" + rarity;
+  darkenEl.style.setProperty("--hrx", Math.round(darkenTarget.rx*0.34) + "px");
+  darkenEl.style.setProperty("--hry", Math.round(darkenTarget.ry*0.34) + "px");
+  darkenSparkZap();
+  sfxPichun(RARITY_RANK[rarity] || 0, true, false);
+  setTimeout(function(){ darkenEmerge(rarity); }, 190);
+}
+function darkenOff(){
+  if(!darkenEl.classList.contains("on")){ darkenEl.className = ""; return; }
+  darkenEl.className = "offing";
+  setTimeout(function(){
+    if(darkenEl.className === "offing") darkenEl.className = "";
+  }, 360);
+}
+
 function pull(n){
   if(busy || locked) return;
   if(isOnePullOnly() && n > 1) return;
@@ -2701,6 +2874,7 @@ function pull(n){
     tapToOpen.className = "";
     hidePromoteBanner();
     stageDim.classList.remove("on");
+    darkenOff();
     hint.textContent = defaultHint();
     setBusy(false);
   }
@@ -2809,6 +2983,18 @@ function pullInner(n){
     }
   }
 
+  /* 暗転: 回り始めてすぐ「ピチュん」と照明が落ち、真っ暗の中で
+     光点が消えたあと、カプセルの周りだけスポットライトが戻る。
+     多連でも暗転は1回だけ。深さは表示中のレア（昇格前は下の段）。
+     全体の長さは今まで通り（暗転は落下・着地に重ねる）。 */
+  var darkCx = stageRect.left + stageRect.width/2;
+  var darkCy = stageRect.top + stageRect.height*(n === 1 ? 0.52 : n > 10 ? 0.55 : 0.60);
+  darkCy = Math.max(130, Math.min(window.innerHeight - 150, darkCy));
+  var darkRx = Math.min(window.innerWidth*0.46, n === 1 ? 255 : 345);
+  var darkRy = Math.min(window.innerHeight*0.42, darkRx*(n > 10 ? 0.95 : 1.18));
+  setTimeout(function(){ darkenCut(darkCx, darkCy, darkRx, darkRy, displayRarity); }, 170);
+  setTimeout(function(){ darkenEmerge(displayRarity); }, 610);
+
   var dropTime = n === 1 ? 1500 : n > 10 ? 2250 : 1850;
   function heatHint(rank){
     return rank >= RARITY_RANK.SR ? "な、なにかすごいの出る…！？" :
@@ -2857,10 +3043,14 @@ function pullInner(n){
       dropZone.classList.remove("glow-" + prevRarity, "heat-" + prevRarity);
       if(rank >= RARITY_RANK.R) dropZone.classList.add("glow-" + rarity);
       dropZone.classList.add("heat-" + rarity);
+      /* 一段ごとに「ピチュん」と再暗転してから、深い光で戻る */
+      darkenPromote(rarity);
       showPromoteBanner(isFinal ? "昇格！！" : "昇格…！？", rarity);
       hint.textContent = isFinal ? heatHint(rank) : "あれ…！？色が変わった！！";
-      flash(flashKindFor(rarity), true);
-      if(rank >= RARITY_RANK.R) spawnFx(rarity, isFinal);
+      setTimeout(function(){
+        flash(flashKindFor(rarity), true);
+        if(rank >= RARITY_RANK.R) spawnFx(rarity, isFinal);
+      }, 200);
       sfxPromote(rank, isFinal);
       shakeApp(isFinal ? "lg" : "sm");
       vibrate(isFinal ? [60,40,90] : [45,30,60]);
@@ -2895,6 +3085,7 @@ tapToOpen.addEventListener("click", function(){
     spotlight.className = "spotlight";
     hidePromoteBanner();
     stageDim.classList.remove("on");
+    darkenOff();
     dropZone.className = "drop-zone";
     dropZone.innerHTML = "";
     hint.textContent = defaultHint();
@@ -2934,6 +3125,7 @@ function revealResults(){
   machineWrap.classList.remove("rumbling");
   hidePromoteBanner();
   stageDim.classList.remove("on");
+  darkenOff(); /* 開封で照明が戻る */
   dropZone.className = "drop-zone";
   dropZone.innerHTML = "";
   hint.textContent = defaultHint();
@@ -3021,8 +3213,16 @@ function showSpotlight(){
   var ev = spotQueue[spotIndex];
   var r = ev.type === "kakuhen" ? null : pendingResults[ev.index];
 
+  /* NEW等の瞬間も暗転から: 一度真っ暗に落として（ピチュん）中心だけ光らせる。
+     連続するスポットライトでも毎回落とすため、アニメーションを張り直す。 */
+  spotlight.className = "spotlight";
+  void spotlight.offsetWidth;
   spotlight.className = "spotlight open " + (ev.type === "birthday" ? "spot-birthday" :
     ev.type === "kakuhen" ? "spot-kakuhen" : "spot-" + r.item.rarity);
+  try{
+    sfxPichun(ev.type === "kakuhen" ? 3 : ev.type === "birthday" ? 4 : (RARITY_RANK[r.item.rarity] || 0),
+              true, true);
+  }catch(e){}
   if(ev.type === "kakuhen"){
     var continued = pendingKakuhen && pendingKakuhen.wasActive;
     var note = "次の10連、レア率アップ！<br>10連だけ引けるよ。SSR・URが出たら連チャン！";
