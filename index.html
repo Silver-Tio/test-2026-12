@@ -2080,12 +2080,11 @@ var KAKUHEN_PULLS = 10; /* 確変が続く連数（1連ごとに1消費、SSR/UR
    段階的に本当の色へ上がっていく（結果自体は変わらない見せ方だけ）。 */
 var PROMOTE_CHANCE = { SR:0.4, SSR:0.5, UR:0.6 };
 /* 暗転（ピチュん）演出: その回の最高レアで発生確率を引く学マス式の煽り。
-   学マス同様かなりレアな熱い合図で、ほとんどの回は起きない。
-   N・Rでは絶対に起きず、SRでも滅多に起きないので、暗転したら
-   「SSR以上がほぼ確定級」の期待感になる。バースデー（BD）だけは必ず暗転。
+   暗転するのはUR（30%）とバースデー（BD、必ず）だけ。
+   N・R・SR・SSRでは絶対に起きないので、暗転したらUR以上確定。
    外れた回は通常のカプセル演出のまま（真っ暗待ちなし）。
    デバッグの暗転プレビューは確率によらず必ず再生。 */
-var DARKEN_CHANCE = { N:0, R:0, SR:0.03, SSR:0.4, UR:0.8, BD:1 };
+var DARKEN_CHANCE = { N:0, R:0, SR:0, SSR:0, UR:0.3, BD:1 };
 var RARITY_ORDER = ["BD", "UR", "SSR", "SR", "R", "N"];
 var RARITY_RANK = { N:0, R:1, SR:2, SSR:3, UR:4, BD:5 };
 var RARITY_BY_RANK = ["N", "R", "SR", "SSR", "UR", "BD"];
@@ -3906,10 +3905,10 @@ $("testPromoteBtn").addEventListener("click", function(){
     : "昇格確定を取り消しました";
 });
 /* 暗転（ピチュん）の確認用: 引かずに演出だけ再生する。連数・図鑑・確変は
-   一切触らない。押すたびに深さが UR→SSR→SR→R→N→UR… と切り替わり、
-   ボタンには次に再生する深さが出る（最初は一番深いUR）。
+   一切触らない。本番で暗転するのはUR（とバースデー）だけなので、
+   プレビューもURの深さだけを再生する。
    本番と同じく真っ暗で止まり、一回タップで光が戻る。 */
-var darkenPreviewRarities = ["UR", "SSR", "SR", "R", "N"];
+var darkenPreviewRarities = ["UR"];
 var darkenPreviewIndex = 0, darkenPreviewing = false;
 function renderDarkenPreviewBtn(){
   var next = darkenPreviewRarities[darkenPreviewIndex];
