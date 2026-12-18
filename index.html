@@ -1658,7 +1658,8 @@
 
   /* ============================================================
      暗転演出（学マス式・「ピチュん」）
-     引くと照明が一瞬で落ちて真っ暗になり、中心の光点が縮んで
+     最高レアで確率を引いて当たった回だけ、照明が一瞬で落ちて
+     真っ暗になり、中心の光点が縮んで
      消えたあとも真っ暗なまま止まる。一回タップするとカプセルの
      周りだけスポットライトが戻ってきて、もう一回タップで開く。
      レアが高いほど暗転は深く、戻りはゆっくり、光の色は強く。
@@ -2078,6 +2079,13 @@ var KAKUHEN_PULLS = 10; /* 確変が続く連数（1連ごとに1消費、SSR/UR
 /* 昇格演出: 最高レアがSR以上の時、この確率でカプセルが下の色から
    段階的に本当の色へ上がっていく（結果自体は変わらない見せ方だけ）。 */
 var PROMOTE_CHANCE = { SR:0.4, SSR:0.5, UR:0.6 };
+/* 暗転（ピチュん）演出: その回の最高レアで発生確率を引く学マス式の煽り。
+   学マス同様かなりレアな熱い合図で、ほとんどの回は起きない。
+   N・Rでは絶対に起きず、SRでも滅多に起きないので、暗転したら
+   「SSR以上がほぼ確定級」の期待感になる。バースデー（BD）だけは必ず暗転。
+   外れた回は通常のカプセル演出のまま（真っ暗待ちなし）。
+   デバッグの暗転プレビューは確率によらず必ず再生。 */
+var DARKEN_CHANCE = { N:0, R:0, SR:0.03, SSR:0.4, UR:0.8, BD:1 };
 var RARITY_ORDER = ["BD", "UR", "SSR", "SR", "R", "N"];
 var RARITY_RANK = { N:0, R:1, SR:2, SSR:3, UR:4, BD:5 };
 var RARITY_BY_RANK = ["N", "R", "SR", "SSR", "UR", "BD"];
@@ -3041,11 +3049,15 @@ function pullInner(n){
     }
   }
 
-  /* 暗転: 回り始めてすぐ「ピチュん」と照明が落ち、真っ暗なまま止まる。
-     一回タップするとカプセルの周りだけスポットライトが戻り、
-     そこから着地の揺れ・昇格・開封タップ待ちへ進む（もう一回タップで開封）。
-     多連でも暗転は1回だけ。深さは表示中のレア（昇格前は下の段）。
-     バースデー（1227連目）も同じ流れ。 */
+  /* 暗転: その回の最高レアで発生確率を引く（DARKEN_CHANCE。バースデーは
+     BD扱いで必ず発生）。当たった回だけ、回り始めてすぐ「ピチュん」と
+     照明が落ち、真っ暗なまま止まる。一回タップするとカプセルの周りだけ
+     スポットライトが戻り、そこから着地の揺れ・昇格・開封タップ待ちへ
+     進む（もう一回タップで開封）。外れた回は真っ暗待ちなしで、通常の
+     カプセル演出（落下→揺れ→昇格→開封タップ待ち）へそのまま進む。
+     多連でも暗転は1回だけ。深さは表示中のレア（昇格前は下の段）。 */
+  var darkenFires = Math.random() <
+    (hasBirthday ? DARKEN_CHANCE.BD : (DARKEN_CHANCE[maxRarity] || 0));
   var darkCx = stageRect.left + stageRect.width/2;
   var darkCy = stageRect.top + stageRect.height*(n === 1 ? 0.52 : n > 10 ? 0.55 : 0.60);
   darkCy = Math.max(130, Math.min(window.innerHeight - 150, darkCy));
@@ -3058,6 +3070,7 @@ function pullInner(n){
            rank >= RARITY_RANK.R  ? "おっ、光ってる…！" : "開くよ…！";
   }
   setTimeout(function(){
+    if(!darkenFires){ startEmerge(); return; } /* 外れ: 通常演出のまま */
     darkenCut(darkCx, darkCy, darkRx, darkRy, displayRarity);
     hint.textContent = "……！？";
     beginBlackoutWait(startEmerge);
@@ -3124,7 +3137,7 @@ function pullInner(n){
   });
   setTimeout(function(){ enterAwaitOpen(maxRank, maxRarity); },
              awaitDelay + 820 + (promoteRanks.length - 2)*stepMs + 980);
-  } /* startEmerge: 真っ暗待ちの一回タップでここから進む */
+  } /* startEmerge: 暗転した回は真っ暗待ちの一回タップで、外れた回はそのままここから進む */
 }
 
 function enterAwaitOpen(maxRank, maxRarity){
